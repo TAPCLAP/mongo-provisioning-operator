@@ -56,7 +56,7 @@ const (
 	// SecretKeyURI is the reserved Secret key that holds the current connection URI.
 	SecretKeyURI = "URI"
 	// SecretKeyTLSURI is the reserved Secret key that holds the current TLS connection URI.
-	SecretKeyTLSURI = "TLSURI"
+	SecretKeyTLSURI = "TLS_URI"
 	// SecretKeyUsernamePrevious is the reserved Secret key that holds the retained account name.
 	SecretKeyUsernamePrevious = "USERNAME_PREVIOUS"
 	// SecretKeyPasswordPrevious is the reserved Secret key that holds the retained password.
@@ -64,7 +64,7 @@ const (
 	// SecretKeyURIPrevious is the reserved Secret key that holds the retained connection URI.
 	SecretKeyURIPrevious = "URI_PREVIOUS"
 	// SecretKeyTLSURIPrevious is the reserved Secret key that holds the retained TLS connection URI.
-	SecretKeyTLSURIPrevious = "TLSURI_PREVIOUS"
+	SecretKeyTLSURIPrevious = "TLS_URI_PREVIOUS"
 
 	// ManagedByLabel marks Secrets written by the operator.
 	ManagedByLabel = "app.kubernetes.io/managed-by"
@@ -79,7 +79,7 @@ const (
 	DefaultUsernameSuffixLength = 4
 	// MaxAccountLength is the maximum full MongoDB user name.
 	MaxAccountLength = 64
-	// DefaultCAFile is the in-pod CA bundle written into TLSURI when caFile is empty.
+	// DefaultCAFile is the in-pod CA bundle written into TLS_URI when caFile is empty.
 	DefaultCAFile = "/etc/ssl/certs/ca-certificates.crt"
 	// MarkerCollection is created so a new database appears in listDatabases.
 	MarkerCollection = "_mongo_provisioning"

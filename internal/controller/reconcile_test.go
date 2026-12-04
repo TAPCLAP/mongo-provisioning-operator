@@ -325,7 +325,7 @@ func newUser(name, clusterName string) *mongov1alpha1.MongoUser {
 	user.Spec.Secret.Name = "app"
 	user.Spec.Secret.Data = map[string]string{
 		"URI":          "{{ .URI }}",
-		"TLS_URI":      "{{ .TLSURI }}",
+		"TLS_URI":      "{{ .TLS_URI }}",
 		"PRIMARY_HOST": "{{ .Primary.Host }}",
 	}
 	return user

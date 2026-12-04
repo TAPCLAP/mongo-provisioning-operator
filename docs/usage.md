@@ -163,21 +163,32 @@ While the previous account exists, status reports `RotationInProgress`, `previou
 
 ### Secret template
 
-Templates can read `.Username`, `.Password`, `.AuthDatabase`, `.ReplicaSet`, `.Primary`, `.Members`, `.URI`, `.TLSURI`, and `.Attributes` on each endpoint. During retention they can also read `.PreviousUsername`, `.PreviousPassword`, `.PreviousURI`, and `.PreviousTLSURI`.
+Supported template fields (Sprig helpers are available except `env`, `expandenv`, and `getHostByName`):
 
 | Field | Meaning |
 |---|---|
-| `.Primary` | Selected writable member |
-| `.Members` | Every member from the cluster spec |
+| `.Username` | Current account name |
+| `.Password` | Current password |
+| `.PreviousUsername` | Retained account name (empty outside retention) |
+| `.PreviousPassword` | Retained password (empty outside retention) |
+| `.AuthDatabase` | Always `admin` |
+| `.AuthMechanism` | `SCRAM-SHA-256` or `SCRAM-SHA-1` |
+| `.ReplicaSet` | Cluster replica set name (empty for standalone) |
+| `.Cluster` | `MongoCluster` object name |
+| `.URI` | Operator-built connection string without TLS query flags |
+| `.TLS_URI` | `.URI` plus TLS query parameters from `spec.secret.tls` |
+| `.PreviousURI` | Connection string for the retained account |
+| `.PreviousTLS_URI` | TLS connection string for the retained account |
+| `.Primary` | Selected writable member (`Name`, `Host`, `Port`, `Index`, `Attributes`) |
+| `.Members` | Every member from the cluster spec (same fields) |
 | `.Item` | Current member inside a `forEach: members` entry |
-| `.Attributes` | `MongoCluster.spec.members[].attributes` |
-| `.URI` / `.TLSURI` | Operator-built connection strings |
+| `.Primary.Attributes.*` / `.Members[].Attributes.*` / `.Item.Attributes.*` | Member attributes from `MongoCluster.spec.members[].attributes` |
 
-The operator writes these keys itself, over the template: `USERNAME`, `PASSWORD`, `URI`, `TLSURI`. During retention it also writes `USERNAME_PREVIOUS`, `PASSWORD_PREVIOUS`, `URI_PREVIOUS`, and `TLSURI_PREVIOUS`. After the previous user is dropped, the previous keys are removed. The Secret is labeled `app.kubernetes.io/managed-by=mongo-provisioning-operator` and owned by the `MongoUser`.
+The operator writes these keys itself, over the template: `USERNAME`, `PASSWORD`, `URI`, `TLS_URI`. During retention it also writes `USERNAME_PREVIOUS`, `PASSWORD_PREVIOUS`, `URI_PREVIOUS`, and `TLS_URI_PREVIOUS`. After the previous user is dropped, the previous keys are removed. The Secret is labeled `app.kubernetes.io/managed-by=mongo-provisioning-operator` and owned by the `MongoUser`.
 
 `.URI` is built by the operator. User and password are percent-encoded. Hosts are the members except arbiters, in spec order. There is no database path. The query contains `authSource=admin`, `authMechanism`, and `replicaSet` only for a replica set.
 
-`.TLSURI` is `.URI` plus `tls=true` and parameters from `spec.secret.tls`. An empty or omitted `caFile` becomes `tlsCAFile=/etc/ssl/certs/ca-certificates.crt`. `allowInvalidCertificates: true` adds `tlsAllowInvalidCertificates=true`. `allowInvalidHostnames` does the same for host names. `false` or an absent flag omits the parameter, so the driver verifies the certificate. `insecure: true` adds `tlsInsecure=true` and must not be combined with the `allowInvalid*` flags. `certificateKeyFile` adds `tlsCertificateKeyFile`. A key password is never placed in the URI.
+`.TLS_URI` is `.URI` plus `tls=true` and parameters from `spec.secret.tls`. An empty or omitted `caFile` becomes `tlsCAFile=/etc/ssl/certs/ca-certificates.crt`. `allowInvalidCertificates: true` adds `tlsAllowInvalidCertificates=true`. `allowInvalidHostnames` does the same for host names. `false` or an absent flag omits the parameter, so the driver verifies the certificate. `insecure: true` adds `tlsInsecure=true` and must not be combined with the `allowInvalid*` flags. `certificateKeyFile` adds `tlsCertificateKeyFile`. A key password is never placed in the URI.
 
 Deleting a `MongoUser` drops the current account and any retained account, and deletes the application Secret.
 

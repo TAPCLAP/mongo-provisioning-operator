@@ -40,9 +40,9 @@ type Data struct {
 	Primary          Endpoint
 	Members          []Endpoint
 	URI              string
-	TLSURI           string
+	TLS_URI          string
 	PreviousURI      string
-	PreviousTLSURI   string
+	PreviousTLS_URI  string
 	Item             Endpoint
 }
 

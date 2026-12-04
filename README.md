@@ -100,10 +100,10 @@ spec:
       PASSWORD: "{{ .Password }}"
       PRIMARY_HOST: "{{ .Primary.Host }}"
       URI: "{{ .URI }}"
-      TLS_URI: "{{ .TLSURI }}"
+      TLS_URI: "{{ .TLS_URI }}"
 ```
 
-`kubectl get mongocluster` shows the selected primary. The Secret contains `USERNAME`, `PASSWORD`, `URI`, and `TLSURI`. `URI` lists every member except arbiters. `TLSURI` adds `tls=true` and the CA path from `spec.secret.tls`.
+`kubectl get mongocluster` shows the selected primary. The Secret contains `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI`. `URI` lists every member except arbiters. `TLS_URI` adds `tls=true` and the CA path from `spec.secret.tls`.
 
 Deleting a `MongoDatabase` does not drop the database. Deleting a `MongoUser` drops the current account and any account still inside the retention window.
 

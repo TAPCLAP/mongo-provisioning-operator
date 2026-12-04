@@ -100,10 +100,10 @@ spec:
       PASSWORD: "{{ .Password }}"
       PRIMARY_HOST: "{{ .Primary.Host }}"
       URI: "{{ .URI }}"
-      TLS_URI: "{{ .TLSURI }}"
+      TLS_URI: "{{ .TLS_URI }}"
 ```
 
-`kubectl get mongocluster` показывает выбранный primary. В Secret есть `USERNAME`, `PASSWORD`, `URI` и `TLSURI`. `URI` перечисляет все member, кроме arbiter. `TLSURI` добавляет `tls=true` и путь к CA из `spec.secret.tls`.
+`kubectl get mongocluster` показывает выбранный primary. В Secret есть `USERNAME`, `PASSWORD`, `URI` и `TLS_URI`. `URI` перечисляет все member, кроме arbiter. `TLS_URI` добавляет `tls=true` и путь к CA из `spec.secret.tls`.
 
 Удаление `MongoDatabase` не удаляет базу. Удаление `MongoUser` удаляет текущую учётную запись и ту, что ещё удерживается в окне retention.
 

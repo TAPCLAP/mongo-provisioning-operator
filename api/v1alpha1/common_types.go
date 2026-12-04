@@ -291,7 +291,7 @@ func (p PatternRule) NormalizedType() PatternType {
 	return p.Type
 }
 
-// SecretTLS selects which TLS query parameters are written into TLSURI.
+// SecretTLS selects which TLS query parameters are written into TLS_URI.
 // Paths are locations inside the application pod, not operator Secret keys.
 type SecretTLS struct {
 	// caFile is the in-pod path written as tlsCAFile.

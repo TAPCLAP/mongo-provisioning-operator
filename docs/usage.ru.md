@@ -157,9 +157,28 @@ spec:
 
 ### Шаблон Secret
 
-Шаблоны читают `.Username`, `.Password`, `.AuthDatabase`, `.ReplicaSet`, `.Primary`, `.Members`, `.URI`, `.TLSURI` и `.Attributes` у endpoint. Во время retention доступны `.Previous*`.
+Поддерживаемые поля шаблона (доступен Sprig, кроме `env`, `expandenv` и `getHostByName`):
 
-Оператор сам пишет ключи `USERNAME`, `PASSWORD`, `URI`, `TLSURI` (и `*_PREVIOUS` при retention). Secret помечается `app.kubernetes.io/managed-by=mongo-provisioning-operator` и принадлежит `MongoUser`. Удаление `MongoUser` дропает учётки и удаляет Secret.
+| Поле | Смысл |
+|---|---|
+| `.Username` | Текущее имя учётки |
+| `.Password` | Текущий пароль |
+| `.PreviousUsername` | Предыдущее имя (пусто вне retention) |
+| `.PreviousPassword` | Предыдущий пароль (пусто вне retention) |
+| `.AuthDatabase` | Всегда `admin` |
+| `.AuthMechanism` | `SCRAM-SHA-256` или `SCRAM-SHA-1` |
+| `.ReplicaSet` | Имя replica set (пусто для standalone) |
+| `.Cluster` | Имя объекта `MongoCluster` |
+| `.URI` | Строка подключения без TLS-флагов |
+| `.TLS_URI` | `.URI` плюс TLS-параметры из `spec.secret.tls` |
+| `.PreviousURI` | URI предыдущей учётки |
+| `.PreviousTLS_URI` | TLS URI предыдущей учётки |
+| `.Primary` | Выбранный writable member (`Name`, `Host`, `Port`, `Index`, `Attributes`) |
+| `.Members` | Все member из spec кластера (те же поля) |
+| `.Item` | Текущий member внутри `forEach: members` |
+| `.Primary.Attributes.*` / `.Members[].Attributes.*` / `.Item.Attributes.*` | Атрибуты member из `MongoCluster.spec.members[].attributes` |
+
+Оператор сам пишет ключи `USERNAME`, `PASSWORD`, `URI`, `TLS_URI` (и `*_PREVIOUS` при retention). Secret помечается `app.kubernetes.io/managed-by=mongo-provisioning-operator` и принадлежит `MongoUser`. Удаление `MongoUser` дропает учётки и удаляет Secret.
 
 ## Conditions
 

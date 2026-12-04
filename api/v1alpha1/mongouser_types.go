@@ -78,7 +78,7 @@ type SecretTemplate struct {
 	Name string `json:"name"`
 
 	// data maps Secret keys to Go templates.
-	// USERNAME, PASSWORD, URI, TLSURI and the *_PREVIOUS keys are reserved.
+	// USERNAME, PASSWORD, URI, TLS_URI and the *_PREVIOUS keys are reserved.
 	// +optional
 	Data map[string]string `json:"data,omitempty"`
 
@@ -86,7 +86,7 @@ type SecretTemplate struct {
 	// +optional
 	Entries []SecretEntry `json:"entries,omitempty"`
 
-	// tls selects query parameters for .TLSURI.
+	// tls selects query parameters for .TLS_URI.
 	// +optional
 	TLS *SecretTLS `json:"tls,omitempty"`
 }

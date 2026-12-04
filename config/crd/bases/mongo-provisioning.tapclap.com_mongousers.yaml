@@ -158,7 +158,7 @@ spec:
                       type: string
                     description: |-
                       data maps Secret keys to Go templates.
-                      USERNAME, PASSWORD, URI, TLSURI and the *_PREVIOUS keys are reserved.
+                      USERNAME, PASSWORD, URI, TLS_URI and the *_PREVIOUS keys are reserved.
                     type: object
                   entries:
                     description: entries expand additional keys for each cluster member.
@@ -193,7 +193,7 @@ spec:
                     minLength: 1
                     type: string
                   tls:
-                    description: tls selects query parameters for .TLSURI.
+                    description: tls selects query parameters for .TLS_URI.
                     properties:
                       allowInvalidCertificates:
                         description: |-

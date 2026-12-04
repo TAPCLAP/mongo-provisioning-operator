@@ -151,9 +151,9 @@ func renderSecret(user *mongov1alpha1.MongoUser, target resolved, plan password.
 		Primary:          endpointFromMember(target.Primary, target.Cluster),
 		Members:          memberEndpoints(target.Cluster),
 		URI:              currentURI,
-		TLSURI:           currentTLS,
+		TLS_URI:          currentTLS,
 		PreviousURI:      previousURI,
-		PreviousTLSURI:   previousTLS,
+		PreviousTLS_URI:  previousTLS,
 	}
 	entries := make([]secrettpl.Entry, 0, len(user.Spec.Secret.Entries))
 	for _, entry := range user.Spec.Secret.Entries {

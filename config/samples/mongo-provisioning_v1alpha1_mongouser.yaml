@@ -25,4 +25,4 @@ spec:
       PASSWORD: "{{ .Password }}"
       PRIMARY_HOST: "{{ .Primary.Host }}"
       URI: "{{ .URI }}"
-      TLS_URI: "{{ .TLSURI }}"
+      TLS_URI: "{{ .TLS_URI }}"
