@@ -35,6 +35,7 @@ linters:
     modernize:
       disable:
         - omitzero
+        - embedlit
   exclusions:
     generated: lax
     rules:
@@ -45,6 +46,9 @@ linters:
           - dupl
           - lll
         path: internal/*
+      - linters:
+          - goconst
+        path: _test\.go$
     paths:
       - third_party$
       - builtin$

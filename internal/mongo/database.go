@@ -2,6 +2,7 @@ package mongo
 
 import (
 	"context"
+	"slices"
 
 	"go.mongodb.org/mongo-driver/bson"
 
@@ -21,16 +22,14 @@ func (c *driverClient) EnsureDatabase(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	for _, existing := range names {
-		if existing == name {
-			return nil
-		}
+	if slices.Contains(names, name) {
+		return nil
 	}
 	runCtx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
 	err = c.client.Database(name).RunCommand(runCtx, bson.D{
 		{Key: "create", Value: mongov1alpha1.MarkerCollection},
-		{Key: "writeConcern", Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
+		{Key: writeConcernKey, Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
 	}).Err()
 	if err != nil {
 		if code, ok := commandErrorCode(err); ok && code == 48 {

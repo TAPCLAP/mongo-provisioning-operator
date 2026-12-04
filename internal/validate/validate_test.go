@@ -299,8 +299,8 @@ func TestSameNamespaceSkipsTenantQuota(t *testing.T) {
 	}}
 	localUser := &mongov1alpha1.MongoUser{ObjectMeta: metav1.ObjectMeta{Name: "local-user", Namespace: testPaymentsNamespace}, Spec: mongov1alpha1.MongoUserSpec{
 		Username: "payments_local", ClusterRef: mongov1alpha1.ClusterRef{Name: "db1", NamespaceFrom: mongov1alpha1.NamespaceFromSame},
-		Secret:   mongov1alpha1.SecretTemplate{Name: "local"},
-		Roles:    []mongov1alpha1.RoleSpec{{Database: "payments_local", Role: mongov1alpha1.RoleReadWrite}},
+		Secret: mongov1alpha1.SecretTemplate{Name: "local"},
+		Roles:  []mongov1alpha1.RoleSpec{{Database: "payments_local", Role: mongov1alpha1.RoleReadWrite}},
 	}}
 	onlyLocal := fake.NewClientBuilder().WithScheme(scheme).WithObjects(operatorCluster, localCluster, tenant, localDB, localUser).Build()
 	shared := &mongov1alpha1.MongoDatabase{ObjectMeta: metav1.ObjectMeta{Name: "shared", Namespace: testPaymentsNamespace}, Spec: mongov1alpha1.MongoDatabaseSpec{

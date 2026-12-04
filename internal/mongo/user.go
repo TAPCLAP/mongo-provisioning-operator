@@ -37,7 +37,7 @@ func (c *driverClient) CreateUser(ctx context.Context, account Account) error {
 		{Key: "pwd", Value: account.Password},
 		{Key: "mechanisms", Value: bson.A{string(mechanism)}},
 		{Key: "roles", Value: roleDocuments(account.Roles)},
-		{Key: "writeConcern", Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
+		{Key: writeConcernKey, Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
 	}, nil)
 }
 
@@ -46,7 +46,7 @@ func (c *driverClient) UpdateRoles(ctx context.Context, name string, roles []mon
 	return c.run(ctx, bson.D{
 		{Key: "updateUser", Value: name},
 		{Key: "roles", Value: roleDocuments(roles)},
-		{Key: "writeConcern", Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
+		{Key: writeConcernKey, Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
 	}, nil)
 }
 
@@ -71,7 +71,7 @@ func (c *driverClient) UserRoles(ctx context.Context, name string) (bool, []mong
 func (c *driverClient) DropUser(ctx context.Context, name string) error {
 	err := c.run(ctx, bson.D{
 		{Key: "dropUser", Value: name},
-		{Key: "writeConcern", Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
+		{Key: writeConcernKey, Value: bson.D{{Key: "w", Value: c.writeConcern()}}},
 	}, nil)
 	if err != nil {
 		if code, ok := commandErrorCode(err); ok && code == 11 {

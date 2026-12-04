@@ -15,7 +15,10 @@ import (
 	mongov1alpha1 "github.com/tapclap/mongo-provisioning-operator/api/v1alpha1"
 )
 
-const commandTimeout = 15 * time.Second
+const (
+	commandTimeout  = 15 * time.Second
+	writeConcernKey = "writeConcern"
+)
 
 // Session is the admin connection material for one cluster.
 type Session struct {
@@ -153,8 +156,7 @@ func clientTLS(member mongov1alpha1.MongoMember, session Session) (*tls.Config, 
 }
 
 func commandErrorCode(err error) (int32, bool) {
-	var cmd mdriver.CommandError
-	if errors.As(err, &cmd) {
+	if cmd, ok := errors.AsType[mdriver.CommandError](err); ok {
 		return cmd.Code, true
 	}
 	return 0, false

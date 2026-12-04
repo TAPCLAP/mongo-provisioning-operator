@@ -21,7 +21,7 @@ func TestMapByClusterKeepsNamespacesApart(t *testing.T) {
 	localCluster := &mongov1alpha1.MongoCluster{ObjectMeta: metav1.ObjectMeta{Name: "db1", Namespace: "payments"}}
 	sharedCluster := &mongov1alpha1.MongoCluster{ObjectMeta: metav1.ObjectMeta{Name: "db1", Namespace: op}}
 	same := &mongov1alpha1.MongoDatabase{ObjectMeta: metav1.ObjectMeta{Name: "local", Namespace: "payments"}, Spec: mongov1alpha1.MongoDatabaseSpec{
-		Name: "payments_local",
+		Name:       "payments_local",
 		ClusterRef: mongov1alpha1.ClusterRef{Name: "db1", NamespaceFrom: mongov1alpha1.NamespaceFromSame},
 	}}
 	shared := &mongov1alpha1.MongoDatabase{ObjectMeta: metav1.ObjectMeta{Name: "shared", Namespace: "payments"}, Spec: mongov1alpha1.MongoDatabaseSpec{
@@ -29,7 +29,7 @@ func TestMapByClusterKeepsNamespacesApart(t *testing.T) {
 		ClusterRef: mongov1alpha1.ClusterRef{Name: "db1"},
 	}}
 	otherNamespace := &mongov1alpha1.MongoDatabase{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: "shop"}, Spec: mongov1alpha1.MongoDatabaseSpec{
-		Name: "shop_main",
+		Name:       "shop_main",
 		ClusterRef: mongov1alpha1.ClusterRef{Name: "db1", NamespaceFrom: mongov1alpha1.NamespaceFromSame},
 	}}
 	defaultRef := &mongov1alpha1.MongoUser{ObjectMeta: metav1.ObjectMeta{Name: "default-ref", Namespace: "payments"}, Spec: mongov1alpha1.MongoUserSpec{

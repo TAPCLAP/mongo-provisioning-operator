@@ -157,7 +157,7 @@ var _ = Describe("Mongo provisioning", func() {
 		Expect(store.userNames()).To(ConsistOf(second, third))
 		Expect(user.Status.PreviousUsername).To(Equal(second))
 
-		now = user.Status.Password.RetainedUntil.Time.Add(time.Second)
+		now = user.Status.Password.RetainedUntil.Add(time.Second)
 		_, err = reconciler.Reconcile(ctx, request(appNamespace, "payments-app"))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(store.userNames()).To(ConsistOf(third))

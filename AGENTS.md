@@ -57,7 +57,7 @@ Every change that adds or modifies runtime behavior must include tests in the sa
 - Unit / envtest for package logic (`make test`).
 - Real MongoDB 8 scenarios for client + operator Secret/tenancy paths (`make test-integration`, Docker required).
 - Do not leave tenant authorization, pattern matching, role allowlists, quotas, or `SameNamespace` boundaries without explicit allow and deny tests.
-- Cursor rules: `.cursor/rules/testing.mdc`, `.cursor/rules/tenant-policy.mdc`.
+- Cursor rules: `.cursor/rules/testing.mdc`, `.cursor/rules/tenant-policy.mdc`, `.cursor/rules/lint.mdc`.
 
 ### E2E Tests Require an Isolated Kind Cluster
 The e2e tests are designed to validate the solution in an isolated environment (similar to GitHub Actions CI).
@@ -71,9 +71,10 @@ make manifests  # Regenerate CRDs/RBAC from markers
 make generate   # Regenerate DeepCopy methods
 ```
 
-**After editing `*.go` files:**
+**After editing `*.go` files (or lint config):**
 ```
-make lint-fix   # Auto-fix code style
+make lint-fix   # Auto-fix code style when useful
+make lint       # Must finish with 0 issues (same as CI)
 make test       # Run unit tests
 ```
 

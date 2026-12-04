@@ -1,0 +1,14 @@
+---
+description: Run make lint after Go or linter-config edits
+alwaysApply: true
+---
+
+# Lint after edits
+
+After changing Go sources, `.golangci.yml`, `.custom-gcl.yml`, or the lint Makefile targets:
+
+1. Prefer `make lint-fix` first when style auto-fixes are likely.
+2. Always finish with `make lint` and leave **0 issues** before considering the change done.
+3. Match CI: use the repo Go version (`go.mod` / `GOTOOLCHAIN`) and the pinned `GOLANGCI_LINT_VERSION` (custom binary via `make golangci-lint`). Do not skip lint because tests passed.
+
+If `make lint` fails, fix the findings (or update exclusions only when intentionally scoped, e.g. tests) — do not leave a red lint job for later.

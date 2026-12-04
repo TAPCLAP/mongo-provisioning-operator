@@ -63,12 +63,12 @@ func (r *MongoClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 }
 
 func probeMember(ctx context.Context, opener db.Opener, member mongov1alpha1.MongoMember, auth db.Session) db.Probe {
-	client, err := opener.Open(ctx, member, auth)
+	conn, err := opener.Open(ctx, member, auth)
 	if err != nil {
 		return db.Probe{Message: err.Error()}
 	}
-	defer func() { _ = client.Close(ctx) }()
-	probe, err := client.Probe(ctx)
+	defer func() { _ = conn.Close(ctx) }()
+	probe, err := conn.Probe(ctx)
 	if err != nil && probe.Message == "" {
 		probe.Message = err.Error()
 	}

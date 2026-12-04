@@ -128,58 +128,9 @@ func (r *MongoUserReconciler) reconcile(ctx context.Context, user *mongov1alpha1
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
-	username := user.Status.Username
-	previous := user.Status.PreviousUsername
-	pending := ""
-	switch {
-	case secret.pendingUsername != "" && secret.pendingUsername != user.Status.Username:
-		username = secret.pendingUsername
-		previous = user.Status.Username
-		pending = username
-		if err := r.ensureUser(ctx, conn, username, plan.Password, user); err != nil {
-			return r.fail(ctx, original, user, err)
-		}
-	case plan.Create && user.Status.Username == "" && !plan.Rotate:
-		username, err = nextAccountName(accountPrefix(user), suffix)
-		if err != nil {
-			return r.fail(ctx, original, user, err)
-		}
-		if err := r.ensureUser(ctx, conn, username, plan.Password, user); err != nil {
-			return r.fail(ctx, original, user, err)
-		}
-	case plan.Rotate:
-		if plan.DropPrevious && previous != "" {
-			if err := conn.DropUser(ctx, previous); err != nil {
-				return r.fail(ctx, original, user, err)
-			}
-			previous = ""
-		}
-		username, err = nextAccountName(accountPrefix(user), suffix, user.Status.Username, user.Status.PreviousUsername)
-		if err != nil {
-			return r.fail(ctx, original, user, err)
-		}
-		previous = user.Status.Username
-		pending = username
-		rendered, renderErr := renderSecret(user, target, plan, username, previousName(previous, plan))
-		if renderErr != nil {
-			return r.fail(ctx, original, user, renderErr)
-		}
-		if err := r.writeAppSecret(ctx, user, rendered, plan.Hash, pending, plan.RetainedUntil); err != nil {
-			return r.fail(ctx, original, user, err)
-		}
-		if err := r.ensureUser(ctx, conn, username, plan.Password, user); err != nil {
-			return r.fail(ctx, original, user, err)
-		}
-	case plan.DropPrevious && previous != "":
-		if err := conn.DropUser(ctx, previous); err != nil {
-			return r.fail(ctx, original, user, err)
-		}
-		previous = ""
-		plan.PreviousPassword = ""
-	default:
-		if username == "" {
-			return r.fail(ctx, original, user, fmt.Errorf("account name is empty"))
-		}
+	username, previous, pending, result, done, err := r.applyAccountPlan(ctx, original, user, target, conn, secret, &plan, suffix)
+	if done {
+		return result, err
 	}
 	if err := r.syncRoles(ctx, conn, username, previous, user.Spec.Roles); err != nil {
 		setCondition(&user.Status.Conditions, user.Generation, mongov1alpha1.ConditionRolesDrift, metav1.ConditionTrue, "RolesDrift", err.Error())
@@ -216,6 +167,80 @@ func (r *MongoUserReconciler) reconcile(ctx context.Context, user *mongov1alpha1
 	setCondition(&user.Status.Conditions, user.Generation, mongov1alpha1.ConditionReady, metav1.ConditionTrue, "Applied", "account exists on the primary")
 	r.countRetained(ctx)
 	return r.finish(ctx, original, user, r.requeueAfter(user, plan))
+}
+
+func (r *MongoUserReconciler) applyAccountPlan(
+	ctx context.Context,
+	original, user *mongov1alpha1.MongoUser,
+	target resolved,
+	conn db.Client,
+	secret appSecret,
+	plan *password.Output,
+	suffix int,
+) (username, previous, pending string, result ctrl.Result, done bool, err error) {
+	username = user.Status.Username
+	previous = user.Status.PreviousUsername
+	switch {
+	case secret.pendingUsername != "" && secret.pendingUsername != user.Status.Username:
+		username = secret.pendingUsername
+		previous = user.Status.Username
+		pending = username
+		if err = r.ensureUser(ctx, conn, username, plan.Password, user); err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+	case plan.Create && user.Status.Username == "" && !plan.Rotate:
+		username, err = nextAccountName(accountPrefix(user), suffix)
+		if err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+		if err = r.ensureUser(ctx, conn, username, plan.Password, user); err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+	case plan.Rotate:
+		if plan.DropPrevious && previous != "" {
+			if err = conn.DropUser(ctx, previous); err != nil {
+				result, err = r.fail(ctx, original, user, err)
+				return username, previous, pending, result, true, err
+			}
+		}
+		username, err = nextAccountName(accountPrefix(user), suffix, user.Status.Username, user.Status.PreviousUsername)
+		if err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+		previous = user.Status.Username
+		pending = username
+		var rendered map[string]string
+		rendered, err = renderSecret(user, target, *plan, username, previousName(previous, *plan))
+		if err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+		if err = r.writeAppSecret(ctx, user, rendered, plan.Hash, pending, plan.RetainedUntil); err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+		if err = r.ensureUser(ctx, conn, username, plan.Password, user); err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+	case plan.DropPrevious && previous != "":
+		if err = conn.DropUser(ctx, previous); err != nil {
+			result, err = r.fail(ctx, original, user, err)
+			return username, previous, pending, result, true, err
+		}
+		previous = ""
+		plan.PreviousPassword = ""
+	default:
+		if username == "" {
+			result, err = r.fail(ctx, original, user, fmt.Errorf("account name is empty"))
+			return username, previous, pending, result, true, err
+		}
+	}
+	return username, previous, pending, ctrl.Result{}, false, nil
 }
 
 func previousName(previous string, plan password.Output) string {
