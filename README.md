@@ -109,15 +109,25 @@ Deleting a `MongoDatabase` does not drop the database. Deleting a `MongoUser` dr
 
 ## Install
 
-The operator chart includes the CRDs, the controller, and the validating webhook. cert-manager must already be installed.
+cert-manager must already be installed. The validating webhook rejects invalid resources (`failurePolicy: Fail`).
+
+`mongo-provisioning-operator` includes the CRDs, the controller, and the validating webhook. Installing that chart is enough. `mongo-provisioning-operator-crds` is the same CRDs without the operator; install it first only when CRDs are managed on their own. Helm does not upgrade CRDs from that chart's `crds/` directory on a later upgrade.
 
 ```bash
-helm install mongo-provisioning-operator ./helm/mongo-provisioning-operator \
+helm install mongo-provisioning-operator-crds \
+  oci://ghcr.io/tapclap/charts/mongo-provisioning-operator-crds \
+  --version 0.0.1
+
+helm install mongo-provisioning-operator \
+  oci://ghcr.io/tapclap/charts/mongo-provisioning-operator \
+  --version 0.0.1 \
   --namespace mongo-provisioning-system \
   --create-namespace
 ```
 
-Install `./helm/mongo-provisioning-operator-crds` only when another process owns the CRDs. See [docs/usage.md](docs/usage.md) for the fields, the connection string, and password rotation.
+Create `MongoCluster` and `MongoTenant` in `mongo-provisioning-system`. A published release note contains the same commands for the registry that built that version. See [docs/usage.md](docs/usage.md) for the fields, the connection string, and password rotation.
+
+Push a `v*` tag to publish the image, OCI charts, and GitHub release (`.github/workflows/release.yml`).
 
 ## Develop
 

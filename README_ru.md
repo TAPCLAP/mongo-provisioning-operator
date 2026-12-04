@@ -109,15 +109,25 @@ spec:
 
 ## Установка
 
-Чарт оператора содержит CRD, контроллер и validating webhook. cert-manager должен быть установлен заранее.
+cert-manager должен быть установлен заранее. Validating webhook отклоняет невалидные ресурсы (`failurePolicy: Fail`).
+
+`mongo-provisioning-operator` содержит CRD, контроллер и validating webhook. Этого чарта достаточно. `mongo-provisioning-operator-crds` — те же CRD без оператора; его ставят первым, только если CRD ведут отдельно. При последующем `helm upgrade` Helm не обновляет CRD из каталога `crds/` этого чарта.
 
 ```bash
-helm install mongo-provisioning-operator ./helm/mongo-provisioning-operator \
+helm install mongo-provisioning-operator-crds \
+  oci://ghcr.io/tapclap/charts/mongo-provisioning-operator-crds \
+  --version 0.0.1
+
+helm install mongo-provisioning-operator \
+  oci://ghcr.io/tapclap/charts/mongo-provisioning-operator \
+  --version 0.0.1 \
   --namespace mongo-provisioning-system \
   --create-namespace
 ```
 
-Чарт `./helm/mongo-provisioning-operator-crds` нужен только если CRD ставит отдельный процесс. Поля, строка подключения и ротация пароля описаны в [docs/usage.ru.md](docs/usage.ru.md).
+`MongoCluster` и `MongoTenant` создавайте в `mongo-provisioning-system`. В notes опубликованного релиза те же команды для registry этой версии. Поля, строка подключения и ротация пароля — в [docs/usage.ru.md](docs/usage.ru.md).
+
+Тег `v*` запускает публикацию образа, OCI-чартов и GitHub release (`.github/workflows/release.yml`).
 
 ## Разработка
 

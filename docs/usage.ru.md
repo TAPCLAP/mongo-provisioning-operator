@@ -19,15 +19,23 @@ API group: `mongo-provisioning.tapclap.com/v1alpha1`.
 
 Нужен **Kubernetes 1.34+**. Helm-чарты задают `kubeVersion: ">=1.34.0-0"`. CI гоняет envtest на 1.34–1.37.
 
-Чарт оператора включает CRD, контроллер и validating webhook. cert-manager должен быть уже установлен.
+cert-manager должен быть уже установлен. Validating webhook отклоняет невалидные ресурсы (`failurePolicy: Fail`).
+
+`mongo-provisioning-operator` включает CRD, контроллер и validating webhook. Этого чарта достаточно. `mongo-provisioning-operator-crds` — те же CRD без оператора; ставьте его первым, только если CRD ведут отдельно. При последующем `helm upgrade` Helm не обновляет CRD из каталога `crds/` этого чарта.
 
 ```bash
-helm install mongo-provisioning-operator ./helm/mongo-provisioning-operator \
+helm install mongo-provisioning-operator-crds \
+  oci://ghcr.io/tapclap/charts/mongo-provisioning-operator-crds \
+  --version 0.0.1
+
+helm install mongo-provisioning-operator \
+  oci://ghcr.io/tapclap/charts/mongo-provisioning-operator \
+  --version 0.0.1 \
   --namespace mongo-provisioning-system \
   --create-namespace
 ```
 
-`./helm/mongo-provisioning-operator-crds` ставьте только когда CRD принадлежат другому процессу.
+`MongoCluster` и `MongoTenant` создавайте в namespace релиза. В notes опубликованного релиза — те же команды для этой версии. Тег `v*` публикует образ, OCI-чарты и GitHub release.
 
 ## MongoCluster
 
