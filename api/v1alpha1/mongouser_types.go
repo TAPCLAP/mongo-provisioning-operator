@@ -232,7 +232,3 @@ type MongoUserList struct {
 	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []MongoUser `json:"items"`
 }
-
-func init() {
-	SchemeBuilder.Register(&MongoUser{}, &MongoUserList{})
-}

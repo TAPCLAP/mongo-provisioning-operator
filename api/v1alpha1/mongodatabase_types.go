@@ -97,7 +97,3 @@ type MongoDatabaseList struct {
 	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []MongoDatabase `json:"items"`
 }
-
-func init() {
-	SchemeBuilder.Register(&MongoDatabase{}, &MongoDatabaseList{})
-}

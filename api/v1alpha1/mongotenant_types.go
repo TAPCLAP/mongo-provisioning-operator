@@ -116,7 +116,3 @@ type MongoTenantList struct {
 	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []MongoTenant `json:"items"`
 }
-
-func init() {
-	SchemeBuilder.Register(&MongoTenant{}, &MongoTenantList{})
-}

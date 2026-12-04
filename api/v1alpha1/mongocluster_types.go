@@ -140,7 +140,3 @@ type MongoClusterList struct {
 	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []MongoCluster `json:"items"`
 }
-
-func init() {
-	SchemeBuilder.Register(&MongoCluster{}, &MongoClusterList{})
-}
