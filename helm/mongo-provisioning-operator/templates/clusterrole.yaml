@@ -1,0 +1,44 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "mongo-provisioning-operator.fullname" . }}
+  labels:
+    {{- include "mongo-provisioning-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
+  - apiGroups: ["mongo-provisioning.tapclap.com"]
+    resources: ["mongoclusters", "mongodatabases", "mongotenants", "mongousers"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["mongo-provisioning.tapclap.com"]
+    resources: ["mongoclusters/finalizers", "mongodatabases/finalizers", "mongotenants/finalizers", "mongousers/finalizers"]
+    verbs: ["update"]
+  - apiGroups: ["mongo-provisioning.tapclap.com"]
+    resources: ["mongoclusters/status", "mongodatabases/status", "mongotenants/status", "mongousers/status"]
+    verbs: ["get", "patch", "update"]
+{{- if .Values.metrics.enabled }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "mongo-provisioning-operator.fullname" . }}-metrics-auth
+  labels:
+    {{- include "mongo-provisioning-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+{{- end }}

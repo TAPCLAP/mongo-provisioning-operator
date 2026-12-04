@@ -1,0 +1,25 @@
+---
+description: Required tests for every code change in this operator
+alwaysApply: true
+---
+
+# Testing requirements
+
+Every change that adds or modifies behavior must ship with tests in the same change.
+
+- New production code paths need unit or envtest coverage that would fail if the change were reverted.
+- Do not merge "logic now, tests later".
+- Prefer focused tests next to the package under change (`internal/validate`, `internal/controller`, `internal/secrettpl`, …).
+- MongoDB wire behavior and operator Secret lifecycle belong in `make test-integration` (`//go:build integration`) against `mongo:8.0`.
+- After Go edits run `make test`. After Mongo client / reconcile / Secret / tenant changes that need a real server, also run `make test-integration`.
+
+## Minimum coverage by area
+
+| Area | Required tests |
+|---|---|
+| API / validation | accept and reject cases |
+| Controllers | reconcile happy path + at least one failure path |
+| Secret templates | render output + rejection of unsafe/missing keys |
+| Tenant policy | see `tenant-policy.mdc` — treat as critical |
+
+If a change is docs-only or generated-only (`zz_generated.*`, CRD bases from markers), tests are not required.

@@ -1,0 +1,86 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: validating-webhook-configuration
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-mongo-provisioning-tapclap-com-v1alpha1-mongocluster
+  failurePolicy: Fail
+  name: vmongocluster-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - mongo-provisioning.tapclap.com
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - mongoclusters
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-mongo-provisioning-tapclap-com-v1alpha1-mongodatabase
+  failurePolicy: Fail
+  name: vmongodatabase-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - mongo-provisioning.tapclap.com
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - mongodatabases
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-mongo-provisioning-tapclap-com-v1alpha1-mongotenant
+  failurePolicy: Fail
+  name: vmongotenant-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - mongo-provisioning.tapclap.com
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - mongotenants
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-mongo-provisioning-tapclap-com-v1alpha1-mongouser
+  failurePolicy: Fail
+  name: vmongouser-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - mongo-provisioning.tapclap.com
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - mongousers
+  sideEffects: None

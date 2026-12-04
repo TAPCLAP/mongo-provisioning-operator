@@ -1,0 +1,28 @@
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: db1
+  username: payments_app
+  usernameSuffix:
+    length: 4
+  authMechanism: SCRAM-SHA-256
+  password:
+    retention: 24h
+    rotateEvery: 168h
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    tls:
+      caFile: /etc/ssl/certs/ca-certificates.crt
+    data:
+      USERNAME: "{{ .Username }}"
+      PASSWORD: "{{ .Password }}"
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+      URI: "{{ .URI }}"
+      TLS_URI: "{{ .TLSURI }}"

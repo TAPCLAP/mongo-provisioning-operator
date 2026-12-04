@@ -1,0 +1,22 @@
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoTenant
+metadata:
+  name: payments
+  namespace: mongo-provisioning-system
+spec:
+  namespaces:
+    - payments
+  quotas:
+    maxDatabases: 10
+    maxUsers: 10
+  access:
+    - cluster: db1
+      databases:
+        patterns:
+          - payments_*
+      users:
+        patterns:
+          - payments_*
+      roles:
+        - read
+        - readWrite

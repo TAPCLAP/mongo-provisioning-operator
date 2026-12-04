@@ -1,0 +1,7 @@
+## Append samples of your project ##
+resources:
+- mongo-provisioning_v1alpha1_mongocluster.yaml
+- mongo-provisioning_v1alpha1_mongodatabase.yaml
+- mongo-provisioning_v1alpha1_mongouser.yaml
+- mongo-provisioning_v1alpha1_mongotenant.yaml
+# +kubebuilder:scaffold:manifestskustomizesamples

@@ -1,0 +1,14 @@
+This chart includes the CRDs.
+mongo-provisioning-operator is installed in namespace {{ .Release.Namespace }}.
+Put MongoCluster and MongoTenant in this namespace. Tenants create MongoDatabase and MongoUser in their own namespaces.
+
+Image: {{ include "mongo-provisioning-operator.image" . }}
+{{- if .Values.webhook.enabled }}
+
+The validating webhook uses failurePolicy Fail.
+{{- if .Values.certManager.enabled }}
+cert-manager must already be installed so it can issue the webhook certificate.
+{{- else }}
+Set certManager.enabled=true or supply the webhook CA yourself before creating Mongo resources.
+{{- end }}
+{{- end }}

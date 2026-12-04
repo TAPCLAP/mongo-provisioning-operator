@@ -1,0 +1,132 @@
+# mongo-provisioning-operator
+
+[English](README.md)
+
+Оператор подключается к уже запущенным серверам MongoDB и создаёт базы, пользователей, роли и Secret. Он не устанавливает MongoDB, не назначает primary и не снимает резервные копии. Шардированные кластеры и mongos не поддерживаются: ответ `hello` с `isdbgrid` завершает reconcile ошибкой.
+
+Запись всегда идёт на текущий primary. По replica set пользователи и роли расходятся через oplog. У standalone один member, и он же primary.
+
+## Совместимость
+
+| Компонент | Поддерживаемые версии |
+|---|---|
+| Kubernetes | **1.34+** |
+| Kubernetes (матрица CI / envtest) | 1.34, 1.35, 1.36, 1.37 |
+| MongoDB (проверено integration-тестами) | 8.0 |
+| Go (toolchain сборки) | 1.27.4 |
+
+В Helm-чартах указано `kubeVersion: ">=1.34.0-0"`. CI гоняет unit и integration-тесты на envtest для Kubernetes 1.34–1.37.
+
+## Пример
+
+Платформа указывает оператору replica set и разрешает namespace `payments` создавать имена с префиксом `payments_`. Затем tenant запрашивает базу и учётную запись. Оператор создаёт их на найденном primary и записывает Secret рядом с приложением. Пароль генерируется и не хранится в custom resource.
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db1-admin
+  namespace: mongo-provisioning-system
+stringData:
+  username: operator
+  password: replace-me
+---
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoCluster
+metadata:
+  name: db1
+  namespace: mongo-provisioning-system
+spec:
+  replicaSet: rs0
+  members:
+    - name: db1-1
+      host: db1-1.internal
+    - name: db1-2
+      host: db1-2.internal
+  credentialsSecret:
+    name: db1-admin
+---
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoTenant
+metadata:
+  name: payments
+  namespace: mongo-provisioning-system
+spec:
+  namespaces:
+    - payments
+  access:
+    - cluster: db1
+      databases:
+        patterns:
+          - payments_*
+      users:
+        patterns:
+          - payments_*
+      roles:
+        - readWrite
+---
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoDatabase
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: db1
+  name: payments_app
+---
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: db1
+  username: payments_app
+  usernameSuffix:
+    length: 4
+  password:
+    retention: 24h
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    tls:
+      caFile: /etc/ssl/certs/ca-certificates.crt
+    data:
+      USERNAME: "{{ .Username }}"
+      PASSWORD: "{{ .Password }}"
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+      URI: "{{ .URI }}"
+      TLS_URI: "{{ .TLSURI }}"
+```
+
+`kubectl get mongocluster` показывает выбранный primary. В Secret есть `USERNAME`, `PASSWORD`, `URI` и `TLSURI`. `URI` перечисляет все member, кроме arbiter. `TLSURI` добавляет `tls=true` и путь к CA из `spec.secret.tls`.
+
+Удаление `MongoDatabase` не удаляет базу. Удаление `MongoUser` удаляет текущую учётную запись и ту, что ещё удерживается в окне retention.
+
+## Установка
+
+Чарт оператора содержит CRD, контроллер и validating webhook. cert-manager должен быть установлен заранее.
+
+```bash
+helm install mongo-provisioning-operator ./helm/mongo-provisioning-operator \
+  --namespace mongo-provisioning-system \
+  --create-namespace
+```
+
+Чарт `./helm/mongo-provisioning-operator-crds` нужен только если CRD ставит отдельный процесс. Поля, строка подключения и ротация пароля описаны в [docs/usage.ru.md](docs/usage.ru.md).
+
+## Разработка
+
+```bash
+make test
+make test-integration   # нужен Docker
+make test-k8s-matrix             # unit-тесты на Kubernetes 1.34–1.37
+make test-integration-k8s-matrix # integration-тесты на Kubernetes 1.34–1.37 (Docker)
+make run
+```
+
+`make test-integration` поднимает официальные контейнеры `mongo:8.0`. Прогоняются клиент MongoDB (standalone и replica set из одного узла) и envtest-сценарий оператора: создание баз и пользователей, публикация и ротация Secret, tenant policy включая `SameNamespace`. Одну версию можно задать так: `ENVTEST_K8S_VERSION=1.34 make test`.

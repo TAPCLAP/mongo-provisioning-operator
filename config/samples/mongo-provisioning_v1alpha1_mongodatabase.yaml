@@ -1,0 +1,9 @@
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoDatabase
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: db1
+  name: payments_app

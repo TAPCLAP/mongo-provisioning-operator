@@ -1,0 +1,27 @@
+{{- if and .Values.webhook.enabled .Values.certManager.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ include "mongo-provisioning-operator.fullname" . }}-selfsigned
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mongo-provisioning-operator.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "mongo-provisioning-operator.certificateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mongo-provisioning-operator.labels" . | nindent 4 }}
+spec:
+  secretName: webhook-server-cert
+  dnsNames:
+    - {{ include "mongo-provisioning-operator.webhookServiceName" . }}.{{ .Release.Namespace }}.svc
+    - {{ include "mongo-provisioning-operator.webhookServiceName" . }}.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: {{ include "mongo-provisioning-operator.fullname" . }}-selfsigned
+{{- end }}

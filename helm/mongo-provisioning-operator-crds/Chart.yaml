@@ -1,0 +1,15 @@
+apiVersion: v2
+name: mongo-provisioning-operator-crds
+description: CRDs for mongo-provisioning-operator. Install this chart when CRDs are managed separately from the operator.
+type: application
+version: 0.0.1
+appVersion: "v0.0.1"
+kubeVersion: ">=1.34.0-0"
+keywords:
+  - mongo
+  - operator
+  - crds
+home: https://github.com/tapclap/mongo-provisioning-operator
+sources:
+  - https://github.com/tapclap/mongo-provisioning-operator
+maintainers: []

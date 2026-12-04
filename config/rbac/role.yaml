@@ -1,0 +1,67 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: manager-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ""
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+- apiGroups:
+  - mongo-provisioning.tapclap.com
+  resources:
+  - mongoclusters
+  - mongodatabases
+  - mongotenants
+  - mongousers
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - mongo-provisioning.tapclap.com
+  resources:
+  - mongoclusters/finalizers
+  - mongodatabases/finalizers
+  - mongotenants/finalizers
+  - mongousers/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - mongo-provisioning.tapclap.com
+  resources:
+  - mongoclusters/status
+  - mongodatabases/status
+  - mongotenants/status
+  - mongousers/status
+  verbs:
+  - get
+  - patch
+  - update

@@ -1,0 +1,21 @@
+---
+description: Tenant authorization must be tested thoroughly
+globs: internal/validate/**/*.go,internal/webhook/**/*.go,internal/controller/**/*.go,api/v1alpha1/mongotenant_types.go,api/v1alpha1/common_types.go
+alwaysApply: false
+---
+
+# Tenant policy testing (critical)
+
+Anything that decides **who may create users/databases**, **which name patterns match**, **which roles are allowed**, or **how quotas/`SameNamespace` interact** needs explicit tests. This area is security-sensitive.
+
+## Always cover when touching tenant logic
+
+1. **Allow** — matching namespace + cluster + pattern + role.
+2. **Deny namespace** — subject namespace not listed on any operator-namespace `MongoTenant`.
+3. **Deny pattern** — name outside database/user patterns (glob and regex when relevant).
+4. **Deny role** — built-in role missing from the allowlist, or role on a DB outside database patterns.
+5. **Quota** — `OperatorNamespace` objects count; creating past `maxDatabases` / `maxUsers` fails.
+6. **SameNamespace** — skips tenant and quota; does not fall back to the operator-namespace cluster; still refuses system DB names and forbidden roles.
+7. **Webhook/admission** — the same deny/allow decisions reject or admit at create time when webhooks are involved.
+
+Put unit coverage in `internal/validate` (fake client). Add controller/admission cases when reconcile or webhook behavior changes. Integration tests in `internal/controller` with real Mongo must keep exercising tenant deny paths and Secret publishing for an allowed tenant.
