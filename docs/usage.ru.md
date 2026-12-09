@@ -394,6 +394,8 @@ spec:
     data:
       PRIMARY_HOST: "{{ .Primary.Host }}"
       PREVIOUS_USERNAME: "{{ .PreviousUsername }}"
+      URI: "{{ .URI }}"
+      TLS_URI: "{{ .TLS_URI }}"
 ```
 
 ### Поля шаблона
@@ -419,9 +421,11 @@ spec:
 
 ### Как работает
 
-Пользователи создаются в `admin`, `authSource` в Secret — `admin`. Без `usernameSuffix` имя учётки — `spec.username`, пароль после `createUser` не меняется. С suffix полное имя — в `status.username`; паттерны тенанта сверяются с префиксом. `username` и наличие/длина suffix immutable.
+Учётки MongoDB создаются в базе `admin`. В application Secret (имя из `spec.secret.name`) строки `URI` / `TLS_URI` всегда содержат query-параметр `authSource=admin` — это не имя Kubernetes Secret.
 
-При ротации оператор создаёт вторую учётку с новым suffix и теми же ролями, затем переключает Secret. Предыдущий пользователь живёт до `retention` (по умолчанию `24h`, минимум `5m`). Одновременно не больше двух учёток. Finalizer удаляет обе сразу.
+Без `spec.usernameSuffix` имя учётки совпадает с `spec.username`, и пароль после первого `createUser` оператор больше не меняет. С `spec.usernameSuffix` к `spec.username` дописывается случайный суффикс; полное имя видно в `status.username`, а паттерны `MongoTenant` сверяются с префиксом `spec.username`. Поля `spec.username`, а также наличие и длина `spec.usernameSuffix`, immutable.
+
+При ротации оператор создаёт вторую учётку с новым суффиксом и теми же ролями, затем обновляет application Secret. Предыдущая учётка живёт до `spec.password.retention` (по умолчанию `24h`, минимум `5m`). Одновременно не больше двух учёток. Finalizer удаляет обе сразу.
 
 Ключи `USERNAME`, `PASSWORD`, `URI`, `TLS_URI` (и `*_PREVIOUS` при retention) оператор пишет сам, поверх шаблона. `URI` — все member кроме arbiters; в query — `authSource`, `authMechanism` и `replicaSet` для replica set. По умолчанию path пустой (`…/?…`). `spec.secret.uri.dbName` пишет default database в path (`…/db-name?…`); `authSource` при этом остаётся `admin`. `TLS_URI` добавляет параметры из `spec.secret.tls`. Secret помечается `app.kubernetes.io/managed-by=mongo-provisioning-operator` и принадлежит `MongoUser`. Удаление объекта дропает учётки и Secret.
 

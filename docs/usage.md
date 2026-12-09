@@ -394,6 +394,8 @@ spec:
     data:
       PRIMARY_HOST: "{{ .Primary.Host }}"
       PREVIOUS_USERNAME: "{{ .PreviousUsername }}"
+      URI: "{{ .URI }}"
+      TLS_URI: "{{ .TLS_URI }}"
 ```
 
 ### Template fields
@@ -419,9 +421,11 @@ spec:
 
 ### How it works
 
-Users are created in `admin`; `authSource` in the Secret is `admin`. Without `usernameSuffix`, the account name is `spec.username` and the password is never rotated. With a suffix, the full name is in `status.username`; tenant patterns match the prefix. `username` and the presence/length of the suffix are immutable.
+MongoDB accounts are created in the `admin` database. In the application Secret (name from `spec.secret.name`), the `URI` / `TLS_URI` values always include the query parameter `authSource=admin` — that is not a Kubernetes Secret name.
 
-On rotation the operator creates a second account with a new suffix and the same roles, then points the Secret at it. The previous user remains until `retention` (default `24h`, minimum `5m`). At most two accounts exist. The finalizer drops both immediately.
+Without `spec.usernameSuffix`, the account name is exactly `spec.username`, and the operator never changes the password after the first `createUser`. With `spec.usernameSuffix`, a random suffix is appended to `spec.username`; the full name is in `status.username`, and `MongoTenant` patterns match the `spec.username` prefix. `spec.username`, and whether `spec.usernameSuffix` is set and its length, are immutable.
+
+On rotation the operator creates a second account with a new suffix and the same roles, then updates the application Secret. The previous account remains until `spec.password.retention` (default `24h`, minimum `5m`). At most two accounts exist. The finalizer drops both immediately.
 
 The operator always writes `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI` (and `*_PREVIOUS` during retention) over the template. `URI` lists every member except arbiters; the query has `authSource`, `authMechanism`, and `replicaSet` for a replica set. By default the URI path is empty (`…/?…`). Set `spec.secret.uri.dbName` to put a default database in the path (`…/db-name?…`); this does not change `authSource` (always `admin`). `TLS_URI` adds parameters from `spec.secret.tls`. An empty or omitted `caFile` becomes `tlsCAFile=/etc/ssl/certs/ca-certificates.crt`. `allowInvalidCertificates` / `allowInvalidHostnames` / `insecure` / `certificateKeyFile` map to the matching URI flags; a key password is never placed in the URI. The Secret is labeled `app.kubernetes.io/managed-by=mongo-provisioning-operator` and owned by the `MongoUser`. Deleting the object drops the accounts and the Secret.
 
