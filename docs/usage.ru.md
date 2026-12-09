@@ -84,7 +84,7 @@ spec:
     name: mongo1-admin
 ```
 
-### Учётка оператора и TLS
+### Учётка оператора
 
 `credentialsSecret` указывает Kubernetes Secret с логином и паролем учётки в MongoDB (`authSource=admin`). Ключи по умолчанию `username` и `password`; другие задайте через `usernameKey` / `passwordKey`.
 
@@ -130,7 +130,50 @@ credentialsSecret:
   # passwordKey: MONGO_PASSWORD
 ```
 
-`spec.tls` — только подключение самого оператора: `Disabled`, `Required` или `SkipVerify`. В URI для приложения это не копируется.
+### TLS
+
+`spec.tls` настраивает только подключение самого оператора к mongod. В URI для приложения это не копируется (для приложений — `MongoUser.spec.secret.tls` → `TLS_URI`). По умолчанию `mode: Disabled` — plaintext.
+
+Пример кластера с проверкой сертификата сервера, своим CA и клиентским сертификатом (mTLS):
+
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoCluster
+metadata:
+  name: mongo1
+  namespace: mongo-provisioning-system
+spec:
+  replicaSet: rs0
+  members:
+    - name: mongo1-1
+      host: mongo1-1.internal
+    - name: mongo1-2
+      host: mongo1-2.internal
+    - name: mongo1-3
+      host: mongo1-3.internal
+  credentialsSecret:
+    name: mongo1-admin
+  tls:
+    mode: Required
+    caSecret:
+      name: mongo1-ca
+      key: ca.crt
+    clientSecret:
+      name: mongo1-client-tls
+    serverName: mongo1.internal
+```
+
+Опции `spec.tls`:
+
+| Поле | Значения / смысл |
+|---|---|
+| `mode` | `Disabled` (по умолчанию) — без TLS; `Required` — TLS с проверкой сервера; `SkipVerify` — TLS без проверки сертификата |
+| `caSecret` | Secret с PEM CA; ключ по умолчанию `ca.crt`. Только при `mode: Required`. Дополняет system trust store. Взаимоисключающе с `caConfigMap` |
+| `caConfigMap` | ConfigMap с тем же PEM CA (`data` или `binaryData`). Только при `mode: Required`. Взаимоисключающе с `caSecret` |
+| `clientSecret` | Secret с `tls.crt` и `tls.key` для mTLS. Допустимо при `Required` и `SkipVerify` |
+| `serverName` | Имя для проверки сертификата и SNI. Пустое — берётся `host` каждого member |
+
+Без `caSecret` / `caConfigMap` при `Required` оператор доверяет системному CA в своём pod.
 
 ### Атрибуты member
 

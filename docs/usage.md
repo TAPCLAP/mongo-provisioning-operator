@@ -84,7 +84,7 @@ spec:
     name: mongo1-admin
 ```
 
-### Operator account and TLS
+### Operator account
 
 `credentialsSecret` names the Kubernetes Secret with the MongoDB account login and password (`authSource=admin`). The keys default to `username` and `password`; override them with `usernameKey` / `passwordKey`.
 
@@ -130,9 +130,50 @@ credentialsSecret:
   # passwordKey: MONGO_PASSWORD
 ```
 
-`spec.tls` applies only to the operator connection: `Disabled`, `Required`, or `SkipVerify`. It is not copied into the application URI.
+### TLS
 
-### Member attributes
+`spec.tls` configures only the operator's connection to mongod. It is not copied into the application URI (apps use `MongoUser.spec.secret.tls` → `TLS_URI`). The default is `mode: Disabled` (plaintext).
+
+Example with server certificate verification, a custom CA, and a client certificate (mTLS):
+
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoCluster
+metadata:
+  name: mongo1
+  namespace: mongo-provisioning-system
+spec:
+  replicaSet: rs0
+  members:
+    - name: mongo1-1
+      host: mongo1-1.internal
+    - name: mongo1-2
+      host: mongo1-2.internal
+    - name: mongo1-3
+      host: mongo1-3.internal
+  credentialsSecret:
+    name: mongo1-admin
+  tls:
+    mode: Required
+    caSecret:
+      name: mongo1-ca
+      key: ca.crt
+    clientSecret:
+      name: mongo1-client-tls
+    serverName: mongo1.internal
+```
+
+`spec.tls` options:
+
+| Field | Values / meaning |
+|---|---|
+| `mode` | `Disabled` (default) — no TLS; `Required` — TLS with server verification; `SkipVerify` — TLS without verifying the certificate |
+| `caSecret` | Secret with a PEM CA bundle; key defaults to `ca.crt`. Only with `mode: Required`. Appended to the system trust store. Mutually exclusive with `caConfigMap` |
+| `caConfigMap` | ConfigMap with the same PEM CA (`data` or `binaryData`). Only with `mode: Required`. Mutually exclusive with `caSecret` |
+| `clientSecret` | Secret with `tls.crt` and `tls.key` for mTLS. Allowed with `Required` and `SkipVerify` |
+| `serverName` | Name used for certificate verification and SNI. Empty uses each member `host` |
+
+Without `caSecret` / `caConfigMap` under `Required`, the operator trusts the system CA bundle in its pod.
 
 A member may set `attributes` — string values for secret templates and for `status` on `MongoDatabase` / `MongoUser`. In a template: `{{ .Primary.Attributes.publicHost }}`. A key matches `^[A-Za-z][A-Za-z0-9]{0,63}$`, a value is at most 253 characters, and a member has at most 16 attributes.
 
