@@ -86,6 +86,7 @@ func (r *MongoClusterReconciler) access() clusterAccess {
 
 func (r *MongoClusterReconciler) writeStatus(cluster *mongov1alpha1.MongoCluster, selection db.Selection) {
 	cluster.Status.Members = db.MemberStatus(cluster, selection)
+	cluster.Status.MemberNames = clusterMemberNameList(cluster.Status.Members)
 	unreachable := 0
 	for _, member := range cluster.Status.Members {
 		if !member.Reachable {

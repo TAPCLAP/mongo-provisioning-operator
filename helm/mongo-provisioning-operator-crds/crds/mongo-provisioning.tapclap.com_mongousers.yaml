@@ -29,6 +29,9 @@ spec:
     - jsonPath: .status.primary.name
       name: Primary
       type: string
+    - jsonPath: .status.memberNames
+      name: Members
+      type: string
     - jsonPath: .status.conditions[?(@.type=="Ready")].status
       name: Ready
       type: string

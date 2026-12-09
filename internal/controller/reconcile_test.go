@@ -46,6 +46,7 @@ var _ = Describe("Mongo provisioning", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: operatorNamespace, Name: "standalone"}, cluster)).To(Succeed())
 		Expect(cluster.Status.Primary).NotTo(BeNil())
 		Expect(cluster.Status.Primary.Name).To(Equal("only"))
+		Expect(cluster.Status.MemberNames).To(Equal("only"))
 		Expect(meta.IsStatusConditionTrue(cluster.Status.Conditions, mongov1alpha1.ConditionReady)).To(BeTrue())
 
 		store.probes["router"] = db.Probe{Reachable: true, Mongos: true, Message: "mongos is not supported"}
@@ -75,6 +76,7 @@ var _ = Describe("Mongo provisioning", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: operatorNamespace, Name: "split"}, split)).To(Succeed())
 		Expect(split.Status.Primary).To(BeNil())
+		Expect(split.Status.MemberNames).To(Equal("a,b"))
 		Expect(meta.IsStatusConditionTrue(split.Status.Conditions, mongov1alpha1.ConditionSplitBrain)).To(BeTrue())
 	})
 
@@ -241,6 +243,7 @@ var _ = Describe("Mongo provisioning", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: appNamespace, Name: "attr-user"}, user)).To(Succeed())
 		Expect(user.Status.Primary).NotTo(BeNil())
 		Expect(user.Status.Primary.Attributes).To(HaveKeyWithValue("publicHost", "db.example.com"))
+		Expect(user.Status.MemberNames).To(Equal("only"))
 
 		secret := &corev1.Secret{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: appNamespace, Name: "attr-user"}, secret)).To(Succeed())

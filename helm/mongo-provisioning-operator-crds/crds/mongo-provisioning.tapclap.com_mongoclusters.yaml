@@ -20,6 +20,9 @@ spec:
     - jsonPath: .status.primary.name
       name: Primary
       type: string
+    - jsonPath: .status.memberNames
+      name: Members
+      type: string
     - jsonPath: .status.conditions[?(@.type=="Ready")].status
       name: Ready
       type: string
@@ -278,6 +281,10 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              memberNames:
+                description: memberNames is the comma-separated member names from
+                  members.
+                type: string
               members:
                 description: members contains one entry per spec member.
                 items:

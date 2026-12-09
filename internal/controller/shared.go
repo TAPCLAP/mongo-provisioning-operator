@@ -242,6 +242,16 @@ func memberNameList(members []mongov1alpha1.EndpointStatus) string {
 	return strings.Join(names, ",")
 }
 
+func clusterMemberNameList(members []mongov1alpha1.MemberStatus) string {
+	names := make([]string, 0, len(members))
+	for _, member := range members {
+		if member.Name != "" {
+			names = append(names, member.Name)
+		}
+	}
+	return strings.Join(names, ",")
+}
+
 func authorizedMessage(sameNamespace bool, kind string) string {
 	if sameNamespace {
 		return "same-namespace cluster does not use a tenant"

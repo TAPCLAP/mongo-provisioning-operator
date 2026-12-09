@@ -101,6 +101,10 @@ type MongoClusterStatus struct {
 	// +listMapKey=name
 	Members []MemberStatus `json:"members,omitempty"`
 
+	// memberNames is the comma-separated member names from members.
+	// +optional
+	MemberNames string `json:"memberNames,omitempty"`
+
 	// conditions represent the current state of the MongoCluster resource.
 	// +listType=map
 	// +listMapKey=type
@@ -112,6 +116,7 @@ type MongoClusterStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:scope=Namespaced,shortName=mgcluster
 // +kubebuilder:printcolumn:name="Primary",type=string,JSONPath=`.status.primary.name`
+// +kubebuilder:printcolumn:name="Members",type=string,JSONPath=`.status.memberNames`
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
