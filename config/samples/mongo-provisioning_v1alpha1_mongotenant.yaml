@@ -10,7 +10,7 @@ spec:
     maxDatabases: 10
     maxUsers: 10
   access:
-    - cluster: db1
+    - cluster: mongo1
       databases:
         patterns:
           - payments_*

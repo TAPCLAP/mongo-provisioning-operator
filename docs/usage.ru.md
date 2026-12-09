@@ -39,58 +39,175 @@ helm install mongo-provisioning-operator \
 
 ## MongoCluster
 
-`members` перечисляет все mongod, которые оператор пробирует. Поля «это primary» в spec нет. Пустой `replicaSet` — standalone и ровно один member. Непустой `replicaSet` должен совпасть с `hello.setName`.
+`MongoCluster` указывает оператору, куда подключаться к уже развёрнутому MongoDB. Сами mongod оператор не ставит.
 
-Оператор делает `hello` на каждый member прямым подключением. Primary — единственный достижимый member с `isWritablePrimary`, который не arbiter. Нет writable — `NoPrimary`. Больше одного writable — `SplitBrain`. Ответ `msg: isdbgrid` ставит Ready=False с reason `Mongos`. Arbiters пишутся в status и не попадают в URI.
+В `spec` нужны адреса members и Secret с учёткой администратора (`authSource=admin`). Режим задаёт `spec.replicaSet`.
 
-`status.primary` и колонка `Primary` показывают выбранный member. Контроллеры баз и пользователей пишут только туда. Для replica set write concern — `majority`, для standalone — `w: 1`.
+### Standalone
 
-`credentialsSecret` хранит имя и пароль администратора. Ключи по умолчанию — `username` и `password`. `usernameKey` и `passwordKey` задают другие ключи.
+Опустите `replicaSet`. В `members` — ровно один хост.
 
 ```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoCluster
+metadata:
+  name: app-mongo
+  namespace: mongo-provisioning-system
 spec:
+  members:
+    - name: app-1
+      host: app-mongo.shop.svc
   credentialsSecret:
-    name: db1-admin
-    usernameKey: MONGO_USER
-    passwordKey: MONGO_PASSWORD
+    name: app-mongo-admin
 ```
 
-`spec.tls` описывает, как подключается сам оператор (`Disabled`, `Required` или `SkipVerify`). В URI приложения это не копируется.
+### Replica set
 
-У member можно задать `attributes` — набор строк. Оператор копирует их в шаблон секрета и в `status.members` / `status.primary` у `MongoDatabase` и `MongoUser`. Ключ совпадает с `^[A-Za-z][A-Za-z0-9]{0,63}$`, поэтому в шаблоне его читают как `{{ .Primary.Attributes.publicHost }}`. Значение — не длиннее 253 символов. У одного member не больше 16 атрибутов.
+Задайте имя набора в `replicaSet` — то же, что у MongoDB (`hello.setName`). В `members` перечислите все mongod набора, включая arbiters.
+
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoCluster
+metadata:
+  name: mongo1
+  namespace: mongo-provisioning-system
+spec:
+  replicaSet: rs0
+  members:
+    - name: mongo1-1
+      host: mongo1-1.internal
+    - name: mongo1-2
+      host: mongo1-2.internal
+    - name: mongo1-3
+      host: mongo1-3.internal
+  credentialsSecret:
+    name: mongo1-admin
+```
+
+### Учётка оператора и TLS
+
+`credentialsSecret` указывает Kubernetes Secret с логином и паролем учётки в MongoDB (`authSource=admin`). Ключи по умолчанию `username` и `password`; другие задайте через `usernameKey` / `passwordKey`.
+
+Учётке нужны роли:
+
+| Роль | Зачем |
+|---|---|
+| `userAdminAnyDatabase` | `createUser` / `updateUser` / `dropUser` и выдача ролей на базы тенантов |
+| `readWriteAnyDatabase` | создание marker-коллекции `_mongo_provisioning`, если базы ещё нет |
+| `clusterMonitor` | `listDatabases` и `hello` |
+
+Создайте её на primary заранее (от root или другого userAdmin):
+
+```javascript
+use admin
+db.createUser({
+  user: "operator",
+  pwd: "replace-me",
+  roles: [
+    { role: "userAdminAnyDatabase", db: "admin" },
+    { role: "readWriteAnyDatabase", db: "admin" },
+    { role: "clusterMonitor", db: "admin" }
+  ]
+})
+```
+
+Затем положите те же имя и пароль в Secret и укажите его в `MongoCluster`:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mongo1-admin
+  namespace: mongo-provisioning-system
+stringData:
+  username: operator
+  password: replace-me
+---
+# в MongoCluster.spec:
+credentialsSecret:
+  name: mongo1-admin
+  # usernameKey: MONGO_USER
+  # passwordKey: MONGO_PASSWORD
+```
+
+`spec.tls` — только подключение самого оператора: `Disabled`, `Required` или `SkipVerify`. В URI для приложения это не копируется.
+
+### Атрибуты member
+
+У member можно задать `attributes` — произвольные строки для шаблона Secret и status у `MongoDatabase` / `MongoUser`. В шаблоне: `{{ .Primary.Attributes.publicHost }}`. Ключ — `^[A-Za-z][A-Za-z0-9]{0,63}$`, значение не длиннее 253 символов, не больше 16 атрибутов на member.
+
+### Как работает
+
+Оператор опрашивает каждый member командой `hello` и выбирает один writable primary. Результат — в `status.primary` и в колонке `Primary`. Базы и пользователи создаются только на этом member.
+
+Подключение всегда прямое к одному host (`directConnection=true`): при опросе — к каждому member, при записи — к primary. Multi-host URI с `replicaSet=` оператор себе не строит; он появляется только в Secret приложения.
+
+Write concern: для replica set — `majority`, для standalone — `w: 1`. Arbiters попадают в status, но не в URI приложения. Нет writable — `NoPrimary`. Больше одного writable — `SplitBrain`. Ответ `msg: isdbgrid` (mongos) — Ready=False с reason `Mongos`.
 
 ## MongoTenant
 
-`namespaces` перечисляет namespace, которым разрешена политика. `access` связывает один кластер с паттернами баз, паттернами префиксов пользователей и allowlist встроенных ролей. `quotas.maxDatabases` и `quotas.maxUsers` ограничивают объекты с `OperatorNamespace`. Объекты `SameNamespace` не считаются. Если хотя бы один подходящий tenant не задаёт квоту, она не ограничена. Иначе действует наибольший максимум.
+`MongoTenant` задаёт, каким namespace приложения можно пользоваться кластером из namespace оператора: какие имена баз и префиксы пользователей разрешены и какие built-in роли можно выдавать.
 
-Проверки ниже действуют, когда база или пользователь ссылаются на кластер в namespace оператора. `namespaceFrom: SameNamespace` не смотрит на `MongoTenant`.
+Создавайте объект в namespace оператора. В `namespaces` перечислите namespace тенантов. В `access` укажите кластер, паттерны баз, паттерны префиксов пользователей и allowlist ролей. При необходимости ограничьте число объектов квотами `quotas.maxDatabases` / `quotas.maxUsers`.
 
-Без подходящего tenant grant запрещено:
+У `databases` и `users` поле `type` задаёт, как читать `patterns`: `Glob` (по умолчанию, `*` и `?`) или `Regex` (Go RE2 на всё имя). Достаточно одного совпавшего паттерна. Для пользователей паттерн сверяется с `spec.username` (префикс до suffix).
 
-- namespace, которого нет ни в одном `MongoTenant.spec.namespaces` в namespace оператора;
-- имя базы или пользователя вне паттернов;
-- роль вне allowlist;
-- роль на базе, которая не подходит под паттерны баз.
+В `roles` — allowlist ролей, которые `MongoUser` может получить на базы из паттернов. Допустимы только database-scoped built-ins: `read`, `readWrite`, `dbAdmin`, `dbOwner`, `userAdmin`. Cluster-роли (`root`, `clusterAdmin`, `readAnyDatabase` и т.п.) указать нельзя. Пустой `roles` не разрешает ни одной роли.
 
-Всегда запрещено, в том числе для `SameNamespace`:
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoTenant
+metadata:
+  name: payments
+  namespace: mongo-provisioning-system
+spec:
+  namespaces:
+    - payments
+  quotas:
+    maxDatabases: 10
+    maxUsers: 20
+  access:
+    - cluster: mongo1
+      databases:
+        type: Glob
+        patterns:
+          - payments_*
+      users:
+        type: Regex
+        patterns:
+          - '^payments_[a-z]+$'
+      roles:
+        - read
+        - readWrite
+        - dbOwner
+```
 
-- базы `admin`, `local` и `config`;
-- cluster-роли вроде `root`, `clusterAdmin`, `readAnyDatabase`.
+### Как работает
 
-`status.orphanDatabases` перечисляет базы на primary, которые подходят под паттерн, но не имеют `MongoDatabase`. Оператор их не удаляет.
+Политика применяется, когда `MongoDatabase` / `MongoUser` ссылаются на кластер через `namespaceFrom: OperatorNamespace`. Для `SameNamespace` `MongoTenant` не читается.
+
+Без подходящего grant запрещены: namespace вне списка, имя базы/пользователя вне паттернов, роль вне allowlist, роль на базе вне паттернов баз. Всегда запрещены базы `admin` / `local` / `config` и cluster-роли вроде `root` (в том числе при `SameNamespace`).
+
+Квоты считаются только для объектов с `OperatorNamespace`. Если хотя бы один подходящий tenant не задаёт квоту — лимита нет; иначе берётся наибольший максимум. `status.orphanDatabases` — базы на primary под паттерн без `MongoDatabase`; оператор их не удаляет. Tenant вне namespace оператора ничего не разрешает.
 
 ## Выбор кластера
+
+У `MongoDatabase` и `MongoUser` кластер задаётся через `clusterRef`.
+
+### OperatorNamespace (по умолчанию)
+
+Кластер читается из namespace оператора. Действует `MongoTenant`.
 
 ```yaml
 spec:
   clusterRef:
-    name: db1
+    name: mongo1
     namespaceFrom: OperatorNamespace
 ```
 
-`namespaceFrom` по умолчанию `OperatorNamespace`. Оператор читает кластер только из namespace оператора и применяет `MongoTenant` (имена, роли, квоты).
+### SameNamespace
 
-`namespaceFrom: SameNamespace` — для базы, которая уже стоит в namespace приложения, и admin Secret лежит рядом. `MongoCluster` создаётся в том же namespace. База и пользователь указывают его через `SameNamespace`. `MongoTenant` не нужен. Если такого имени в этом namespace нет, оператор не ищет его в namespace оператора. `SameNamespace` не открывает кластер оператора, а `OperatorNamespace` не открывает кластер в namespace приложения.
+Кластер и admin Secret лежат в том же namespace, что база и пользователь. `MongoTenant` не нужен. Имя ищется только в этом namespace — без fallback в namespace оператора.
 
 ```yaml
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
@@ -137,27 +254,104 @@ spec:
       PRIMARY_HOST: "{{ .Primary.Host }}"
 ```
 
-`MongoTenant`, созданный вне namespace оператора, ничего не разрешает.
-
 ## MongoDatabase
 
 `spec.name` immutable, не длиннее 64 байт, и совпадает с `^[A-Za-z_][A-Za-z0-9_-]*$`. Имена `admin`, `local` и `config` отклоняются. Если `listDatabases` на primary не содержит имя, оператор создаёт marker-коллекцию `_mongo_provisioning`. `dropDatabase` не вызывается. Удаление объекта базу не трогает.
 
 ## MongoUser
 
-Пользователи создаются в `admin`. `authSource` в Secret — `admin`. Механизм по умолчанию `SCRAM-SHA-256`, либо `SCRAM-SHA-1`.
+`MongoUser` создаёт учётку в `admin`, выдаёт роли на базы и публикует пароль в Secret рядом с объектом. Роли — built-ins: `read`, `readWrite`, `dbAdmin`, `dbOwner`, `userAdmin`.
 
-Роли — database-scoped built-ins: `read`, `readWrite`, `dbAdmin`, `dbOwner`, `userAdmin`. Cluster-роли вроде `root` отклоняются.
+### Простой Secret
 
-`username` immutable. Без `usernameSuffix` имя учётки — `spec.username`, пароль после `createUser` не меняется. С `usernameSuffix` оператор дописывает случайные символы `a-z0-9` (по умолчанию 4). Паттерны тенанта сверяются с префиксом. Полное имя — `status.username`.
+Оператор всегда пишет в Secret ключи `USERNAME`, `PASSWORD`, `URI` и `TLS_URI`. В `secret.data` добавьте свои ключи — шаблоны Go (доступен Sprig, кроме `env`, `expandenv` и `getHostByName`).
+
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: mongo1
+  username: payments_app
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    data:
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+      PRIMARY_PORT: "{{ .Primary.Port }}"
+      AUTH_DATABASE: "{{ .AuthDatabase }}"
+      AUTH_MECHANISM: "{{ .AuthMechanism }}"
+```
+
+### Атрибуты member и ключи на каждый host
+
+Если у members в `MongoCluster` заданы `attributes`, их можно читать в шаблоне. `secret.entries` с `forEach: members` добавляет по одному ключу на каждый member; внутри доступен `.Item`.
+
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: mongo1
+  username: payments_app
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    data:
+      PUBLIC_HOST: "{{ .Primary.Attributes.publicHost }}"
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+    entries:
+      - forEach: members
+        key: "MEMBER_{{ .Item.Index }}_HOST"
+        value: "{{ .Item.Host }}"
+      - forEach: members
+        key: "{{ .Item.Name | upper }}_PUBLIC"
+        value: "{{ .Item.Attributes.publicHost }}"
+```
 
 ### Ротация пароля
 
-Ротация начинается при увеличении `password.generation` или по `password.rotateEvery`. Оператор создаёт второго пользователя с новым suffix и теми же ролями, затем переключает Secret. Предыдущий пользователь живёт до `retention` (по умолчанию `24h`, минимум `5m`). Одновременно не больше двух учёток. Finalizer удаляет обе сразу.
+Для ротации нужен `usernameSuffix`: оператор дописывает случайные `a-z0-9` к `username`. Ротация — по `password.generation` или по расписанию `password.rotateEvery`. Пока живёт предыдущая учётка, в Secret есть ключи `*_PREVIOUS`.
 
-### Шаблон Secret
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: mongo1
+  username: payments_app
+  usernameSuffix:
+    length: 4
+  authMechanism: SCRAM-SHA-256
+  password:
+    retention: 24h
+    rotateEvery: 168h
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    tls:
+      caFile: /etc/ssl/certs/ca-certificates.crt
+    data:
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+      PREVIOUS_USERNAME: "{{ .PreviousUsername }}"
+```
 
-Поддерживаемые поля шаблона (доступен Sprig, кроме `env`, `expandenv` и `getHostByName`):
+### Поля шаблона
 
 | Поле | Смысл |
 |---|---|
@@ -178,7 +372,13 @@ spec:
 | `.Item` | Текущий member внутри `forEach: members` |
 | `.Primary.Attributes.*` / `.Members[].Attributes.*` / `.Item.Attributes.*` | Атрибуты member из `MongoCluster.spec.members[].attributes` |
 
-Оператор сам пишет ключи `USERNAME`, `PASSWORD`, `URI`, `TLS_URI` (и `*_PREVIOUS` при retention). Secret помечается `app.kubernetes.io/managed-by=mongo-provisioning-operator` и принадлежит `MongoUser`. Удаление `MongoUser` дропает учётки и удаляет Secret.
+### Как работает
+
+Пользователи создаются в `admin`, `authSource` в Secret — `admin`. Без `usernameSuffix` имя учётки — `spec.username`, пароль после `createUser` не меняется. С suffix полное имя — в `status.username`; паттерны тенанта сверяются с префиксом. `username` и наличие/длина suffix immutable.
+
+При ротации оператор создаёт вторую учётку с новым suffix и теми же ролями, затем переключает Secret. Предыдущий пользователь живёт до `retention` (по умолчанию `24h`, минимум `5m`). Одновременно не больше двух учёток. Finalizer удаляет обе сразу.
+
+Ключи `USERNAME`, `PASSWORD`, `URI`, `TLS_URI` (и `*_PREVIOUS` при retention) оператор пишет сам, поверх шаблона. `URI` — все member кроме arbiters, без path базы; в query — `authSource`, `authMechanism` и `replicaSet` для replica set. `TLS_URI` добавляет параметры из `spec.secret.tls`. Secret помечается `app.kubernetes.io/managed-by=mongo-provisioning-operator` и принадлежит `MongoUser`. Удаление объекта дропает учётки и Secret.
 
 ## Conditions
 

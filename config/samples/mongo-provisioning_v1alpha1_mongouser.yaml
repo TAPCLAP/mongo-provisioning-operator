@@ -5,7 +5,7 @@ metadata:
   namespace: payments
 spec:
   clusterRef:
-    name: db1
+    name: mongo1
   username: payments_app
   usernameSuffix:
     length: 4

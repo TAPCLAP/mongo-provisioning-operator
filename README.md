@@ -21,11 +21,30 @@ The Helm charts set `kubeVersion: ">=1.34.0-0"`. CI runs unit and integration te
 
 The platform points the operator at a replica set and allows the `payments` namespace to create names that start with `payments_`. The tenant then asks for a database and an account. The operator creates both on the detected primary and writes a Secret next to the application. The password is generated and is not stored in the custom resource.
 
+### Operator MongoDB account
+
+`MongoCluster.credentialsSecret` holds a MongoDB user in `admin`. Create that user on the primary before applying the cluster. It needs `userAdminAnyDatabase` (manage tenant users), `readWriteAnyDatabase` (create the `_mongo_provisioning` marker collection), and `clusterMonitor` (`listDatabases` / `hello`):
+
+```javascript
+use admin
+db.createUser({
+  user: "operator",
+  pwd: "replace-me",
+  roles: [
+    { role: "userAdminAnyDatabase", db: "admin" },
+    { role: "readWriteAnyDatabase", db: "admin" },
+    { role: "clusterMonitor", db: "admin" }
+  ]
+})
+```
+
+### Resources
+
 ```yaml
 apiVersion: v1
 kind: Secret
 metadata:
-  name: db1-admin
+  name: mongo1-admin
   namespace: mongo-provisioning-system
 stringData:
   username: operator
@@ -34,17 +53,19 @@ stringData:
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
 kind: MongoCluster
 metadata:
-  name: db1
+  name: mongo1
   namespace: mongo-provisioning-system
 spec:
   replicaSet: rs0
   members:
-    - name: db1-1
-      host: db1-1.internal
-    - name: db1-2
-      host: db1-2.internal
+    - name: mongo1-1
+      host: mongo1-1.internal
+    - name: mongo1-2
+      host: mongo1-2.internal
+    - name: mongo1-3
+      host: mongo1-3.internal
   credentialsSecret:
-    name: db1-admin
+    name: mongo1-admin
 ---
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
 kind: MongoTenant
@@ -55,7 +76,7 @@ spec:
   namespaces:
     - payments
   access:
-    - cluster: db1
+    - cluster: mongo1
       databases:
         patterns:
           - payments_*
@@ -72,7 +93,7 @@ metadata:
   namespace: payments
 spec:
   clusterRef:
-    name: db1
+    name: mongo1
   name: payments_app
 ---
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
@@ -82,7 +103,7 @@ metadata:
   namespace: payments
 spec:
   clusterRef:
-    name: db1
+    name: mongo1
   username: payments_app
   usernameSuffix:
     length: 4

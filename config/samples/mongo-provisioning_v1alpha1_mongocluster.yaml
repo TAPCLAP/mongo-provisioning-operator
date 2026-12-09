@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Secret
 metadata:
-  name: db1-admin
+  name: mongo1-admin
   namespace: mongo-provisioning-system
 stringData:
   username: operator
@@ -10,16 +10,16 @@ stringData:
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
 kind: MongoCluster
 metadata:
-  name: db1
+  name: mongo1
   namespace: mongo-provisioning-system
 spec:
   replicaSet: rs0
   members:
-    - name: db1-1
-      host: db1-1.internal
-    - name: db1-2
-      host: db1-2.internal
+    - name: mongo1-1
+      host: mongo1-1.internal
+    - name: mongo1-2
+      host: mongo1-2.internal
   credentialsSecret:
-    name: db1-admin
+    name: mongo1-admin
   tls:
     mode: Disabled

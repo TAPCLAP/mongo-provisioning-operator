@@ -21,11 +21,30 @@
 
 Платформа указывает оператору replica set и разрешает namespace `payments` создавать имена с префиксом `payments_`. Затем tenant запрашивает базу и учётную запись. Оператор создаёт их на найденном primary и записывает Secret рядом с приложением. Пароль генерируется и не хранится в custom resource.
 
+### Учётка оператора в MongoDB
+
+`MongoCluster.credentialsSecret` хранит пользователя MongoDB в `admin`. Создайте его на primary до применения кластера. Нужны роли `userAdminAnyDatabase` (управление пользователями тенантов), `readWriteAnyDatabase` (marker-коллекция `_mongo_provisioning`) и `clusterMonitor` (`listDatabases` / `hello`):
+
+```javascript
+use admin
+db.createUser({
+  user: "operator",
+  pwd: "replace-me",
+  roles: [
+    { role: "userAdminAnyDatabase", db: "admin" },
+    { role: "readWriteAnyDatabase", db: "admin" },
+    { role: "clusterMonitor", db: "admin" }
+  ]
+})
+```
+
+### Ресурсы
+
 ```yaml
 apiVersion: v1
 kind: Secret
 metadata:
-  name: db1-admin
+  name: mongo1-admin
   namespace: mongo-provisioning-system
 stringData:
   username: operator
@@ -34,17 +53,19 @@ stringData:
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
 kind: MongoCluster
 metadata:
-  name: db1
+  name: mongo1
   namespace: mongo-provisioning-system
 spec:
   replicaSet: rs0
   members:
-    - name: db1-1
-      host: db1-1.internal
-    - name: db1-2
-      host: db1-2.internal
+    - name: mongo1-1
+      host: mongo1-1.internal
+    - name: mongo1-2
+      host: mongo1-2.internal
+    - name: mongo1-3
+      host: mongo1-3.internal
   credentialsSecret:
-    name: db1-admin
+    name: mongo1-admin
 ---
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
 kind: MongoTenant
@@ -55,7 +76,7 @@ spec:
   namespaces:
     - payments
   access:
-    - cluster: db1
+    - cluster: mongo1
       databases:
         patterns:
           - payments_*
@@ -72,7 +93,7 @@ metadata:
   namespace: payments
 spec:
   clusterRef:
-    name: db1
+    name: mongo1
   name: payments_app
 ---
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
@@ -82,7 +103,7 @@ metadata:
   namespace: payments
 spec:
   clusterRef:
-    name: db1
+    name: mongo1
   username: payments_app
   usernameSuffix:
     length: 4

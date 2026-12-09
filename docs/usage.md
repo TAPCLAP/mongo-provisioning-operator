@@ -39,58 +39,175 @@ Create `MongoCluster` and `MongoTenant` in the release namespace. A published re
 
 ## MongoCluster
 
-`members` lists every mongod the operator probes. There is no field that marks a member as primary. An empty `replicaSet` means standalone and requires exactly one member. A non-empty `replicaSet` must match `hello.setName`.
+`MongoCluster` tells the operator how to reach an already deployed MongoDB. The operator does not install mongod.
 
-The operator runs `hello` on each member with a direct connection. The primary is the only reachable member with `isWritablePrimary` that is not an arbiter. No writable member sets `NoPrimary`. More than one writable member sets `SplitBrain`. A reply of `msg: isdbgrid` sets Ready to False with reason `Mongos`. Arbiters are stored in status and omitted from connection URIs.
+Provide member addresses and a Secret with an admin account (`authSource=admin`). `spec.replicaSet` selects the mode.
 
-`status.primary` and the kubectl column `Primary` show the selected member. Database and user controllers write only to that member. Replica set writes use concern `majority`. Standalone writes use `w: 1`.
+### Standalone
 
-`credentialsSecret` holds the admin username and password. The keys default to `username` and `password`. Set `usernameKey` and `passwordKey` to read different data keys.
+Omit `replicaSet`. Put exactly one host in `members`.
 
 ```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoCluster
+metadata:
+  name: app-mongo
+  namespace: mongo-provisioning-system
 spec:
+  members:
+    - name: app-1
+      host: app-mongo.shop.svc
   credentialsSecret:
-    name: db1-admin
-    usernameKey: MONGO_USER
-    passwordKey: MONGO_PASSWORD
+    name: app-mongo-admin
 ```
 
-`spec.tls` is how the operator itself connects (`Disabled`, `Required`, or `SkipVerify`). It is not copied into the application URI.
+### Replica set
 
-Each member may set `attributes`, a map of strings. The operator copies it into secret templates and into `status.members` and `status.primary` on `MongoDatabase` and `MongoUser`. A key matches `^[A-Za-z][A-Za-z0-9]{0,63}$`, so a template can read it as `{{ .Primary.Attributes.publicHost }}`. A value is at most 253 characters. A member has at most 16 attributes.
+Set `replicaSet` to the MongoDB set name (`hello.setName`). List every mongod in the set under `members`, including arbiters.
+
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoCluster
+metadata:
+  name: mongo1
+  namespace: mongo-provisioning-system
+spec:
+  replicaSet: rs0
+  members:
+    - name: mongo1-1
+      host: mongo1-1.internal
+    - name: mongo1-2
+      host: mongo1-2.internal
+    - name: mongo1-3
+      host: mongo1-3.internal
+  credentialsSecret:
+    name: mongo1-admin
+```
+
+### Operator account and TLS
+
+`credentialsSecret` names the Kubernetes Secret with the MongoDB account login and password (`authSource=admin`). The keys default to `username` and `password`; override them with `usernameKey` / `passwordKey`.
+
+That account needs these roles:
+
+| Role | Why |
+|---|---|
+| `userAdminAnyDatabase` | `createUser` / `updateUser` / `dropUser` and granting roles on tenant databases |
+| `readWriteAnyDatabase` | creating the `_mongo_provisioning` marker collection when a database is missing |
+| `clusterMonitor` | `listDatabases` and `hello` |
+
+Create it on the primary ahead of time (as root or another userAdmin):
+
+```javascript
+use admin
+db.createUser({
+  user: "operator",
+  pwd: "replace-me",
+  roles: [
+    { role: "userAdminAnyDatabase", db: "admin" },
+    { role: "readWriteAnyDatabase", db: "admin" },
+    { role: "clusterMonitor", db: "admin" }
+  ]
+})
+```
+
+Put the same username and password in a Secret and point `MongoCluster` at it:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mongo1-admin
+  namespace: mongo-provisioning-system
+stringData:
+  username: operator
+  password: replace-me
+---
+# in MongoCluster.spec:
+credentialsSecret:
+  name: mongo1-admin
+  # usernameKey: MONGO_USER
+  # passwordKey: MONGO_PASSWORD
+```
+
+`spec.tls` applies only to the operator connection: `Disabled`, `Required`, or `SkipVerify`. It is not copied into the application URI.
+
+### Member attributes
+
+A member may set `attributes` — string values for secret templates and for `status` on `MongoDatabase` / `MongoUser`. In a template: `{{ .Primary.Attributes.publicHost }}`. A key matches `^[A-Za-z][A-Za-z0-9]{0,63}$`, a value is at most 253 characters, and a member has at most 16 attributes.
+
+### How it works
+
+The operator runs `hello` against each member and picks one writable primary. The result is in `status.primary` and the `Primary` column. Databases and users are created only on that member.
+
+Connections are always direct to one host (`directConnection=true`): each member when probing, the primary when writing. The operator does not build a multi-host URI with `replicaSet=` for itself; that form appears only in the application Secret.
+
+Write concern is `majority` for a replica set and `w: 1` for standalone. Arbiters appear in status but not in the application URI. No writable member sets `NoPrimary`. More than one writable member sets `SplitBrain`. A `msg: isdbgrid` reply (mongos) sets Ready=False with reason `Mongos`.
 
 ## MongoTenant
 
-`namespaces` lists the namespaces that may use the policy. `access` binds one cluster to database patterns, user-prefix patterns, and an allowlist of built-in roles. `quotas.maxDatabases` and `quotas.maxUsers` limit objects that use `OperatorNamespace`. `SameNamespace` objects are not counted. If any matching tenant omits a quota, that quota is unlimited. Otherwise the highest maximum applies.
+`MongoTenant` controls which application namespaces may use a cluster in the operator namespace: allowed database names, user-name prefixes, and built-in roles.
 
-The checks below apply when the database or user references a cluster in the operator namespace. `namespaceFrom: SameNamespace` does not consult `MongoTenant`.
+Create the object in the operator namespace. List tenant namespaces in `namespaces`. Under `access`, name the cluster, database patterns, user-prefix patterns, and an allowlist of roles. Optionally cap object counts with `quotas.maxDatabases` / `quotas.maxUsers`.
 
-Denied without a matching tenant grant:
+On `databases` and `users`, `type` selects how `patterns` are matched: `Glob` (default, `*` and `?`) or `Regex` (Go RE2 against the whole name). One matching pattern is enough. For users the pattern is checked against `spec.username` (the prefix before any suffix).
 
-- a namespace that is not listed in any `MongoTenant.spec.namespaces` in the operator namespace;
-- a database or user name that does not match the patterns;
-- a built-in role that is not on the allowlist;
-- a role on a database that does not match the database patterns.
+`roles` is the allowlist of roles a `MongoUser` may receive on databases that match the patterns. Only database-scoped built-ins are accepted: `read`, `readWrite`, `dbAdmin`, `dbOwner`, `userAdmin`. Cluster roles (`root`, `clusterAdmin`, `readAnyDatabase`, and similar) cannot be listed. An empty `roles` list allows no roles.
 
-Always refused, even for `SameNamespace`:
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoTenant
+metadata:
+  name: payments
+  namespace: mongo-provisioning-system
+spec:
+  namespaces:
+    - payments
+  quotas:
+    maxDatabases: 10
+    maxUsers: 20
+  access:
+    - cluster: mongo1
+      databases:
+        type: Glob
+        patterns:
+          - payments_*
+      users:
+        type: Regex
+        patterns:
+          - '^payments_[a-z]+$'
+      roles:
+        - read
+        - readWrite
+        - dbOwner
+```
 
-- databases `admin`, `local`, and `config`;
-- cluster roles such as `root`, `clusterAdmin`, and `readAnyDatabase`.
+### How it works
 
-`status.orphanDatabases` lists databases on the primary that match a pattern and have no `MongoDatabase`. The operator does not delete them.
+The policy applies when `MongoDatabase` / `MongoUser` reference a cluster with `namespaceFrom: OperatorNamespace`. `SameNamespace` does not consult `MongoTenant`.
+
+Without a matching grant, these are denied: a namespace not on the list, a database or user name outside the patterns, a role outside the allowlist, or a role on a database outside the database patterns. Databases `admin` / `local` / `config` and cluster roles such as `root` are always refused (including for `SameNamespace`).
+
+Quotas count only `OperatorNamespace` objects. If any matching tenant omits a quota, that quota is unlimited; otherwise the highest maximum applies. `status.orphanDatabases` lists primary databases that match a pattern but have no `MongoDatabase`; the operator does not delete them. A tenant outside the operator namespace grants nothing.
 
 ## Choose a cluster
+
+`MongoDatabase` and `MongoUser` name the cluster with `clusterRef`.
+
+### OperatorNamespace (default)
+
+The cluster is read from the operator namespace. `MongoTenant` applies.
 
 ```yaml
 spec:
   clusterRef:
-    name: db1
+    name: mongo1
     namespaceFrom: OperatorNamespace
 ```
 
-`namespaceFrom` defaults to `OperatorNamespace`. The operator reads that cluster only from the operator namespace and applies `MongoTenant`, including name, role, and quota checks.
+### SameNamespace
 
-`namespaceFrom: SameNamespace` is for a database that already lives in the application namespace, with its admin Secret beside it. Put `MongoCluster` in that same namespace. The database and user name it with `SameNamespace`. No `MongoTenant` is required. The operator does not fall back to the operator namespace, even when a cluster there has the same name. A cluster in the operator namespace is not opened by `SameNamespace`, and a cluster in the application namespace is not opened by `OperatorNamespace`.
+The cluster and admin Secret live in the same namespace as the database and user. No `MongoTenant` is required. The name is resolved only in that namespace — no fallback to the operator namespace.
 
 ```yaml
 apiVersion: mongo-provisioning.tapclap.com/v1alpha1
@@ -137,8 +254,6 @@ spec:
       PRIMARY_HOST: "{{ .Primary.Host }}"
 ```
 
-A `MongoTenant` created outside the operator namespace grants nothing.
-
 ## MongoDatabase
 
 `spec.name` is immutable, at most 64 bytes, and matches `^[A-Za-z_][A-Za-z0-9_-]*$`. The names `admin`, `local`, and `config` are rejected. If `listDatabases` on the primary does not contain the name, the operator creates the marker collection `_mongo_provisioning` so the database appears. It never runs `dropDatabase`. Deleting the object leaves the database in place.
@@ -147,23 +262,98 @@ A `MongoTenant` created outside the operator namespace grants nothing.
 
 ## MongoUser
 
-Users are created in `admin`, so one account can hold roles on several databases. `authSource` in the Secret is `admin`. The mechanism is `SCRAM-SHA-256` by default, or `SCRAM-SHA-1`.
+`MongoUser` creates an account in `admin`, grants roles on databases, and publishes the password in a Secret next to the object. Roles are built-ins: `read`, `readWrite`, `dbAdmin`, `dbOwner`, `userAdmin`.
 
-Roles are database-scoped built-ins: `read`, `readWrite`, `dbAdmin`, `dbOwner`, `userAdmin`. Cluster roles such as `root`, `clusterAdmin`, and `readAnyDatabase` are rejected.
+### Basic Secret
 
-`username` is immutable. Without `usernameSuffix` the MongoDB user name is `spec.username`. The password is set by `createUser` and is never changed. `password.rotateEvery`, `password.retention`, and a `password.generation` above 1 are rejected. If the Secret password disappears, the operator does not call `updateUser`. A password edited in the Secret is reported as `SecretDrift` and is not pushed to MongoDB.
+The operator always writes `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI` into the Secret. Add your own keys under `secret.data` as Go templates (Sprig is available except `env`, `expandenv`, and `getHostByName`).
 
-With `usernameSuffix`, the prefix is `spec.username` and the operator appends random characters from `a-z0-9`. The default length is 4. The full name is at most 64 characters. Presence and length of the suffix are immutable. Tenant user patterns match the prefix. The full name is `status.username`.
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: mongo1
+  username: payments_app
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    data:
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+      PRIMARY_PORT: "{{ .Primary.Port }}"
+      AUTH_DATABASE: "{{ .AuthDatabase }}"
+      AUTH_MECHANISM: "{{ .AuthMechanism }}"
+```
+
+### Member attributes and per-host keys
+
+When members in `MongoCluster` set `attributes`, templates can read them. `secret.entries` with `forEach: members` adds one key per member; inside the templates, `.Item` is the current member.
+
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: mongo1
+  username: payments_app
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    data:
+      PUBLIC_HOST: "{{ .Primary.Attributes.publicHost }}"
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+    entries:
+      - forEach: members
+        key: "MEMBER_{{ .Item.Index }}_HOST"
+        value: "{{ .Item.Host }}"
+      - forEach: members
+        key: "{{ .Item.Name | upper }}_PUBLIC"
+        value: "{{ .Item.Attributes.publicHost }}"
+```
 
 ### Password rotation
 
-Rotation starts when `password.generation` increases or `password.rotateEvery` elapses. The operator creates a second user with a new suffix and the same roles, then points the Secret at that user. The previous user remains until `retention` (default `24h`, minimum `5m`). At most two accounts exist. A new rotation while the previous account is still retained drops the oldest account immediately. Role changes are applied to both accounts. The finalizer drops both immediately and does not wait for retention.
+Rotation needs `usernameSuffix`: the operator appends random `a-z0-9` characters to `username`. Rotate by bumping `password.generation` or on a `password.rotateEvery` schedule. While the previous account is retained, the Secret also has `*_PREVIOUS` keys.
 
-While the previous account exists, status reports `RotationInProgress`, `previousUsername`, and `retainedUntil`. Status stores the SHA-256 of the current password and never the password itself.
+```yaml
+apiVersion: mongo-provisioning.tapclap.com/v1alpha1
+kind: MongoUser
+metadata:
+  name: payments-app
+  namespace: payments
+spec:
+  clusterRef:
+    name: mongo1
+  username: payments_app
+  usernameSuffix:
+    length: 4
+  authMechanism: SCRAM-SHA-256
+  password:
+    retention: 24h
+    rotateEvery: 168h
+  roles:
+    - database: payments_app
+      role: readWrite
+  secret:
+    name: payments-app
+    tls:
+      caFile: /etc/ssl/certs/ca-certificates.crt
+    data:
+      PRIMARY_HOST: "{{ .Primary.Host }}"
+      PREVIOUS_USERNAME: "{{ .PreviousUsername }}"
+```
 
-### Secret template
-
-Supported template fields (Sprig helpers are available except `env`, `expandenv`, and `getHostByName`):
+### Template fields
 
 | Field | Meaning |
 |---|---|
@@ -184,13 +374,13 @@ Supported template fields (Sprig helpers are available except `env`, `expandenv`
 | `.Item` | Current member inside a `forEach: members` entry |
 | `.Primary.Attributes.*` / `.Members[].Attributes.*` / `.Item.Attributes.*` | Member attributes from `MongoCluster.spec.members[].attributes` |
 
-The operator writes these keys itself, over the template: `USERNAME`, `PASSWORD`, `URI`, `TLS_URI`. During retention it also writes `USERNAME_PREVIOUS`, `PASSWORD_PREVIOUS`, `URI_PREVIOUS`, and `TLS_URI_PREVIOUS`. After the previous user is dropped, the previous keys are removed. The Secret is labeled `app.kubernetes.io/managed-by=mongo-provisioning-operator` and owned by the `MongoUser`.
+### How it works
 
-`.URI` is built by the operator. User and password are percent-encoded. Hosts are the members except arbiters, in spec order. There is no database path. The query contains `authSource=admin`, `authMechanism`, and `replicaSet` only for a replica set.
+Users are created in `admin`; `authSource` in the Secret is `admin`. Without `usernameSuffix`, the account name is `spec.username` and the password is never rotated. With a suffix, the full name is in `status.username`; tenant patterns match the prefix. `username` and the presence/length of the suffix are immutable.
 
-`.TLS_URI` is `.URI` plus `tls=true` and parameters from `spec.secret.tls`. An empty or omitted `caFile` becomes `tlsCAFile=/etc/ssl/certs/ca-certificates.crt`. `allowInvalidCertificates: true` adds `tlsAllowInvalidCertificates=true`. `allowInvalidHostnames` does the same for host names. `false` or an absent flag omits the parameter, so the driver verifies the certificate. `insecure: true` adds `tlsInsecure=true` and must not be combined with the `allowInvalid*` flags. `certificateKeyFile` adds `tlsCertificateKeyFile`. A key password is never placed in the URI.
+On rotation the operator creates a second account with a new suffix and the same roles, then points the Secret at it. The previous user remains until `retention` (default `24h`, minimum `5m`). At most two accounts exist. The finalizer drops both immediately.
 
-Deleting a `MongoUser` drops the current account and any retained account, and deletes the application Secret.
+The operator always writes `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI` (and `*_PREVIOUS` during retention) over the template. `URI` lists every member except arbiters, with no database path; the query has `authSource`, `authMechanism`, and `replicaSet` for a replica set. `TLS_URI` adds parameters from `spec.secret.tls`. An empty or omitted `caFile` becomes `tlsCAFile=/etc/ssl/certs/ca-certificates.crt`. `allowInvalidCertificates` / `allowInvalidHostnames` / `insecure` / `certificateKeyFile` map to the matching URI flags; a key password is never placed in the URI. The Secret is labeled `app.kubernetes.io/managed-by=mongo-provisioning-operator` and owned by the `MongoUser`. Deleting the object drops the accounts and the Secret.
 
 ## Conditions
 
