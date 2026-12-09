@@ -4,6 +4,7 @@ package controller
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -153,6 +154,7 @@ func TestOperatorMongoSecretsAndTenancy(t *testing.T) {
 			Roles:          []mongov1alpha1.RoleSpec{{Database: "payments_app", Role: mongov1alpha1.RoleReadWrite}},
 			Secret: mongov1alpha1.SecretTemplate{
 				Name: "payments-app",
+				URI:  &mongov1alpha1.SecretURI{DBName: "payments_app"},
 				Data: map[string]string{
 					"PRIMARY_HOST": "{{ .Primary.Host }}",
 					"PUBLIC_HOST":  "{{ .Primary.Attributes.publicHost }}",
@@ -184,6 +186,23 @@ func TestOperatorMongoSecretsAndTenancy(t *testing.T) {
 	primaryHost := secretValue(t, ctx, k8s, "payments", "payments-app", "PRIMARY_HOST")
 	if uri == "" || tlsURI == "" || publicHost != "db.example.com" || primaryHost != member.Host {
 		t.Fatalf("secret keys incomplete uri=%q tls=%q public=%q primary=%q", uri, tlsURI, publicHost, primaryHost)
+	}
+	parsedURI, err := url.Parse(uri)
+	if err != nil {
+		t.Fatalf("parse URI: %v", err)
+	}
+	if parsedURI.Path != "/payments_app" {
+		t.Fatalf("URI path = %q, want /payments_app", parsedURI.Path)
+	}
+	if parsedURI.Query().Get("authSource") != "admin" {
+		t.Fatalf("authSource = %q", parsedURI.Query().Get("authSource"))
+	}
+	parsedTLS, err := url.Parse(tlsURI)
+	if err != nil {
+		t.Fatalf("parse TLS_URI: %v", err)
+	}
+	if parsedTLS.Path != "/payments_app" {
+		t.Fatalf("TLS_URI path = %q, want /payments_app", parsedTLS.Path)
 	}
 	assertManagedSecret(t, ctx, k8s, "payments", "payments-app", "payments-app")
 	assertLogin(t, ctx, server, username, password)

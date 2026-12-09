@@ -132,12 +132,16 @@ func renderSecret(user *mongov1alpha1.MongoUser, target resolved, plan password.
 		mechanism = mongov1alpha1.AuthSCRAMSHA256
 	}
 	arbiters := db.Arbiters(target.Cluster.Status.Members)
-	currentURI := db.BuildURI(username, plan.Password, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, user.Spec.Secret.TLS, false)
-	currentTLS := db.BuildURI(username, plan.Password, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, user.Spec.Secret.TLS, true)
+	dbName := ""
+	if user.Spec.Secret.URI != nil {
+		dbName = user.Spec.Secret.URI.DBName
+	}
+	currentURI := db.BuildURI(username, plan.Password, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, false)
+	currentTLS := db.BuildURI(username, plan.Password, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, true)
 	var previousURI, previousTLS string
 	if previousUsername != "" && plan.PreviousPassword != "" {
-		previousURI = db.BuildURI(previousUsername, plan.PreviousPassword, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, user.Spec.Secret.TLS, false)
-		previousTLS = db.BuildURI(previousUsername, plan.PreviousPassword, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, user.Spec.Secret.TLS, true)
+		previousURI = db.BuildURI(previousUsername, plan.PreviousPassword, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, false)
+		previousTLS = db.BuildURI(previousUsername, plan.PreviousPassword, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, true)
 	}
 	data := secrettpl.Data{
 		Username:         username,

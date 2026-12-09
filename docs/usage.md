@@ -387,6 +387,8 @@ spec:
       role: readWrite
   secret:
     name: payments-app
+    uri:
+      dbName: payments_app
     tls:
       caFile: /etc/ssl/certs/ca-certificates.crt
     data:
@@ -421,7 +423,7 @@ Users are created in `admin`; `authSource` in the Secret is `admin`. Without `us
 
 On rotation the operator creates a second account with a new suffix and the same roles, then points the Secret at it. The previous user remains until `retention` (default `24h`, minimum `5m`). At most two accounts exist. The finalizer drops both immediately.
 
-The operator always writes `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI` (and `*_PREVIOUS` during retention) over the template. `URI` lists every member except arbiters, with no database path; the query has `authSource`, `authMechanism`, and `replicaSet` for a replica set. `TLS_URI` adds parameters from `spec.secret.tls`. An empty or omitted `caFile` becomes `tlsCAFile=/etc/ssl/certs/ca-certificates.crt`. `allowInvalidCertificates` / `allowInvalidHostnames` / `insecure` / `certificateKeyFile` map to the matching URI flags; a key password is never placed in the URI. The Secret is labeled `app.kubernetes.io/managed-by=mongo-provisioning-operator` and owned by the `MongoUser`. Deleting the object drops the accounts and the Secret.
+The operator always writes `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI` (and `*_PREVIOUS` during retention) over the template. `URI` lists every member except arbiters; the query has `authSource`, `authMechanism`, and `replicaSet` for a replica set. By default the URI path is empty (`…/?…`). Set `spec.secret.uri.dbName` to put a default database in the path (`…/db-name?…`); this does not change `authSource` (always `admin`). `TLS_URI` adds parameters from `spec.secret.tls`. An empty or omitted `caFile` becomes `tlsCAFile=/etc/ssl/certs/ca-certificates.crt`. `allowInvalidCertificates` / `allowInvalidHostnames` / `insecure` / `certificateKeyFile` map to the matching URI flags; a key password is never placed in the URI. The Secret is labeled `app.kubernetes.io/managed-by=mongo-provisioning-operator` and owned by the `MongoUser`. Deleting the object drops the accounts and the Secret.
 
 ## Conditions
 

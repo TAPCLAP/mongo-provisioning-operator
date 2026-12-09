@@ -114,6 +114,8 @@ spec:
       role: readWrite
   secret:
     name: payments-app
+    uri:
+      dbName: payments_app
     tls:
       caFile: /etc/ssl/certs/ca-certificates.crt
     data:
@@ -124,7 +126,7 @@ spec:
       TLS_URI: "{{ .TLS_URI }}"
 ```
 
-`kubectl get mongocluster` показывает выбранный primary. В Secret есть `USERNAME`, `PASSWORD`, `URI` и `TLS_URI`. `URI` перечисляет все member, кроме arbiter. `TLS_URI` добавляет `tls=true` и путь к CA из `spec.secret.tls`.
+`kubectl get mongocluster` показывает выбранный primary. В Secret есть `USERNAME`, `PASSWORD`, `URI` и `TLS_URI`. `URI` перечисляет все member, кроме arbiter; `spec.secret.uri.dbName` задаёт path (default database). `TLS_URI` добавляет `tls=true` и путь к CA из `spec.secret.tls`.
 
 Удаление `MongoDatabase` не удаляет базу. Удаление `MongoUser` удаляет текущую учётную запись и ту, что ещё удерживается в окне retention.
 

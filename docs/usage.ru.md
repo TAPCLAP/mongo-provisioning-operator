@@ -387,6 +387,8 @@ spec:
       role: readWrite
   secret:
     name: payments-app
+    uri:
+      dbName: payments_app
     tls:
       caFile: /etc/ssl/certs/ca-certificates.crt
     data:
@@ -421,7 +423,7 @@ spec:
 
 При ротации оператор создаёт вторую учётку с новым suffix и теми же ролями, затем переключает Secret. Предыдущий пользователь живёт до `retention` (по умолчанию `24h`, минимум `5m`). Одновременно не больше двух учёток. Finalizer удаляет обе сразу.
 
-Ключи `USERNAME`, `PASSWORD`, `URI`, `TLS_URI` (и `*_PREVIOUS` при retention) оператор пишет сам, поверх шаблона. `URI` — все member кроме arbiters, без path базы; в query — `authSource`, `authMechanism` и `replicaSet` для replica set. `TLS_URI` добавляет параметры из `spec.secret.tls`. Secret помечается `app.kubernetes.io/managed-by=mongo-provisioning-operator` и принадлежит `MongoUser`. Удаление объекта дропает учётки и Secret.
+Ключи `USERNAME`, `PASSWORD`, `URI`, `TLS_URI` (и `*_PREVIOUS` при retention) оператор пишет сам, поверх шаблона. `URI` — все member кроме arbiters; в query — `authSource`, `authMechanism` и `replicaSet` для replica set. По умолчанию path пустой (`…/?…`). `spec.secret.uri.dbName` пишет default database в path (`…/db-name?…`); `authSource` при этом остаётся `admin`. `TLS_URI` добавляет параметры из `spec.secret.tls`. Secret помечается `app.kubernetes.io/managed-by=mongo-provisioning-operator` и принадлежит `MongoUser`. Удаление объекта дропает учётки и Secret.
 
 ## Conditions
 

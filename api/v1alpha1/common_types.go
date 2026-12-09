@@ -291,6 +291,18 @@ func (p PatternRule) NormalizedType() PatternType {
 	return p.Type
 }
 
+// SecretURI controls how reserved URI and TLS_URI values are built.
+type SecretURI struct {
+	// dbName is the MongoDB URI path (default database for the driver).
+	// Empty omits the path. Same pattern as role and database names.
+	// Does not change authSource (always admin).
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=64
+	// +kubebuilder:validation:Pattern=`^[A-Za-z_][A-Za-z0-9_-]*$`
+	DBName string `json:"dbName,omitempty"`
+}
+
 // SecretTLS selects which TLS query parameters are written into TLS_URI.
 // Paths are locations inside the application pod, not operator Secret keys.
 type SecretTLS struct {

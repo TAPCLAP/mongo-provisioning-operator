@@ -14,7 +14,7 @@ func TestBuildURI(t *testing.T) {
 		{Name: "arb", Host: "arb.internal", Port: 27017},
 		{Name: "b", Host: "b.internal", Port: 27018},
 	}
-	uri := BuildURI("payments_app", "p@ss/word", members, map[string]bool{"arb": true}, "rs0", mongov1alpha1.AuthSCRAMSHA256, nil, false)
+	uri := BuildURI("payments_app", "p@ss/word", members, map[string]bool{"arb": true}, "rs0", mongov1alpha1.AuthSCRAMSHA256, "", nil, false)
 	if strings.Contains(uri, "arb.internal") {
 		t.Fatalf("arbiter leaked into %s", uri)
 	}
@@ -32,6 +32,9 @@ func TestBuildURI(t *testing.T) {
 	if password != "p@ss/word" {
 		t.Fatalf("password = %q", password)
 	}
+	if parsed.Path != "/" {
+		t.Fatalf("empty dbName path = %q", parsed.Path)
+	}
 	query := parsed.Query()
 	if query.Get("replicaSet") != "rs0" || query.Get("authSource") != "admin" || query.Get("authMechanism") != "SCRAM-SHA-256" {
 		t.Fatalf("query = %v", query)
@@ -40,7 +43,7 @@ func TestBuildURI(t *testing.T) {
 		t.Fatalf("plain URI has tls: %v", query)
 	}
 
-	standalone := BuildURI("u", "p", members[:1], nil, "", "", nil, false)
+	standalone := BuildURI("u", "p", members[:1], nil, "", "", "", nil, false)
 	parsed, err = url.Parse(standalone)
 	if err != nil {
 		t.Fatal(err)
@@ -48,9 +51,34 @@ func TestBuildURI(t *testing.T) {
 	if parsed.Query().Get("replicaSet") != "" || parsed.Query().Get("authMechanism") != "SCRAM-SHA-256" {
 		t.Fatalf("standalone query = %v", parsed.Query())
 	}
+}
 
-	tlsURI := BuildURI("u", "p", members[:1], nil, "", mongov1alpha1.AuthSCRAMSHA256, nil, true)
-	parsed, err = url.Parse(tlsURI)
+func TestBuildURIDatabasePath(t *testing.T) {
+	members := []mongov1alpha1.MongoMember{{Name: "a", Host: "a.internal", Port: 27017}}
+
+	withDB := BuildURI("u", "p", members, nil, "", mongov1alpha1.AuthSCRAMSHA256, "payments_app", nil, false)
+	parsed, err := url.Parse(withDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Path != "/payments_app" {
+		t.Fatalf("dbName path = %q", parsed.Path)
+	}
+	if parsed.Query().Get("authSource") != "admin" {
+		t.Fatalf("authSource changed with dbName: %v", parsed.Query())
+	}
+
+	escaped := BuildURI("u", "p", members, nil, "", mongov1alpha1.AuthSCRAMSHA256, "db name", nil, false)
+	if !strings.Contains(escaped, "/db%20name?") {
+		t.Fatalf("expected path-escaped dbName in %s", escaped)
+	}
+}
+
+func TestBuildURITLS(t *testing.T) {
+	members := []mongov1alpha1.MongoMember{{Name: "a", Host: "a.internal", Port: 27017}}
+
+	tlsURI := BuildURI("u", "p", members, nil, "", mongov1alpha1.AuthSCRAMSHA256, "", nil, true)
+	parsed, err := url.Parse(tlsURI)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +91,7 @@ func TestBuildURI(t *testing.T) {
 
 	insecure := true
 	allow := true
-	tlsURI = BuildURI("u", "p", members[:1], nil, "", mongov1alpha1.AuthSCRAMSHA256, &mongov1alpha1.SecretTLS{
+	tlsURI = BuildURI("u", "p", members, nil, "", mongov1alpha1.AuthSCRAMSHA256, "", &mongov1alpha1.SecretTLS{
 		Insecure:                 &insecure,
 		AllowInvalidCertificates: &allow,
 		CertificateKeyFile:       "/certs/client.pem",
@@ -72,7 +100,7 @@ func TestBuildURI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	query = parsed.Query()
+	query := parsed.Query()
 	if query.Get("tlsInsecure") != "true" || query.Get("tlsCertificateKeyFile") != "/certs/client.pem" {
 		t.Fatalf("insecure query = %v", query)
 	}
@@ -81,7 +109,7 @@ func TestBuildURI(t *testing.T) {
 	}
 
 	hostnames := true
-	tlsURI = BuildURI("u", "p", members[:1], nil, "", mongov1alpha1.AuthSCRAMSHA256, &mongov1alpha1.SecretTLS{
+	tlsURI = BuildURI("u", "p", members, nil, "", mongov1alpha1.AuthSCRAMSHA256, "app_db", &mongov1alpha1.SecretTLS{
 		CAFile:                   "/etc/ssl/custom.crt",
 		AllowInvalidCertificates: &allow,
 		AllowInvalidHostnames:    &hostnames,
@@ -92,6 +120,13 @@ func TestBuildURI(t *testing.T) {
 	}
 	if query.Get("tlsInsecure") != "" {
 		t.Fatalf("allowInvalid set tlsInsecure: %v", query)
+	}
+	parsed, err = url.Parse(tlsURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Path != "/app_db" {
+		t.Fatalf("tls URI dbName path = %q", parsed.Path)
 	}
 }
 

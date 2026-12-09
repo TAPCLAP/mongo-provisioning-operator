@@ -18,6 +18,8 @@ spec:
       role: readWrite
   secret:
     name: payments-app
+    uri:
+      dbName: payments_app
     tls:
       caFile: /etc/ssl/certs/ca-certificates.crt
     data:

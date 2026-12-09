@@ -86,6 +86,10 @@ type SecretTemplate struct {
 	// +optional
 	Entries []SecretEntry `json:"entries,omitempty"`
 
+	// uri controls how reserved URI and TLS_URI are built.
+	// +optional
+	URI *SecretURI `json:"uri,omitempty"`
+
 	// tls selects query parameters for .TLS_URI.
 	// +optional
 	TLS *SecretTLS `json:"tls,omitempty"`

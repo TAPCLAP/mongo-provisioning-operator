@@ -226,6 +226,19 @@ spec:
                           allowInvalid parameters.
                         type: boolean
                     type: object
+                  uri:
+                    description: uri controls how reserved URI and TLS_URI are built.
+                    properties:
+                      dbName:
+                        description: |-
+                          dbName is the MongoDB URI path (default database for the driver).
+                          Empty omits the path. Same pattern as role and database names.
+                          Does not change authSource (always admin).
+                        maxLength: 64
+                        minLength: 1
+                        pattern: ^[A-Za-z_][A-Za-z0-9_-]*$
+                        type: string
+                    type: object
                 required:
                 - name
                 type: object

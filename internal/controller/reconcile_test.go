@@ -169,6 +169,26 @@ var _ = Describe("Mongo provisioning", func() {
 		Expect(secret.Data).NotTo(HaveKey(mongov1alpha1.SecretKeyUsernamePrevious))
 	})
 
+	It("writes secret.uri.dbName into URI and TLS_URI path", func() {
+		store := provisionCluster(newFakeMongo(), "db-uri-path")
+		user := newUser("payments-uri", "db-uri-path")
+		user.Spec.Secret.Name = "uri-path"
+		user.Spec.Secret.URI = &mongov1alpha1.SecretURI{DBName: "payments_app"}
+		Expect(k8sClient.Create(ctx, user)).To(Succeed())
+		reconciler := &MongoUserReconciler{Client: k8sClient, Scheme: scheme.Scheme, Opener: store, OperatorNamespace: operatorNamespace}
+		_, err := reconciler.Reconcile(ctx, request(appNamespace, "payments-uri"))
+		Expect(err).NotTo(HaveOccurred())
+
+		secret := &corev1.Secret{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: appNamespace, Name: "uri-path"}, secret)).To(Succeed())
+		for _, key := range []string{mongov1alpha1.SecretKeyURI, mongov1alpha1.SecretKeyTLSURI} {
+			parsed, parseErr := url.Parse(string(secret.Data[key]))
+			Expect(parseErr).NotTo(HaveOccurred(), key)
+			Expect(parsed.Path).To(Equal("/payments_app"), key)
+			Expect(parsed.Query().Get("authSource")).To(Equal("admin"), key)
+		}
+	})
+
 	It("drops the current and retained accounts when the user is deleted", func() {
 		store := provisionCluster(newFakeMongo(), "db-final")
 		user := newUser("payments-final", "db-final")

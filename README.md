@@ -114,6 +114,8 @@ spec:
       role: readWrite
   secret:
     name: payments-app
+    uri:
+      dbName: payments_app
     tls:
       caFile: /etc/ssl/certs/ca-certificates.crt
     data:
@@ -124,7 +126,7 @@ spec:
       TLS_URI: "{{ .TLS_URI }}"
 ```
 
-`kubectl get mongocluster` shows the selected primary. The Secret contains `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI`. `URI` lists every member except arbiters. `TLS_URI` adds `tls=true` and the CA path from `spec.secret.tls`.
+`kubectl get mongocluster` shows the selected primary. The Secret contains `USERNAME`, `PASSWORD`, `URI`, and `TLS_URI`. `URI` lists every member except arbiters; `spec.secret.uri.dbName` sets the path (default database). `TLS_URI` adds `tls=true` and the CA path from `spec.secret.tls`.
 
 Deleting a `MongoDatabase` does not drop the database. Deleting a `MongoUser` drops the current account and any account still inside the retention window.
 
