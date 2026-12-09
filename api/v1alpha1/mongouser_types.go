@@ -93,9 +93,9 @@ type SecretTemplate struct {
 
 // MongoUserSpec defines an account, its roles, and the Secret that publishes the password.
 // Users are created in the admin database. Password rotation creates a second user with a new suffix.
-// +kubebuilder:validation:XValidation:rule="has(self.usernameSuffix) || !has(self.password.rotateEvery) || size(self.password.rotateEvery) == 0",message="rotateEvery requires usernameSuffix"
-// +kubebuilder:validation:XValidation:rule="has(self.usernameSuffix) || !has(self.password.retention) || size(self.password.retention) == 0",message="retention requires usernameSuffix"
-// +kubebuilder:validation:XValidation:rule="has(self.usernameSuffix) || !has(self.password.generation) || self.password.generation <= 1",message="password generation changes require usernameSuffix"
+// +kubebuilder:validation:XValidation:rule="has(self.usernameSuffix) || !has(self.password) || !has(self.password.rotateEvery) || size(self.password.rotateEvery) == 0",message="rotateEvery requires usernameSuffix"
+// +kubebuilder:validation:XValidation:rule="has(self.usernameSuffix) || !has(self.password) || !has(self.password.retention) || size(self.password.retention) == 0",message="retention requires usernameSuffix"
+// +kubebuilder:validation:XValidation:rule="has(self.usernameSuffix) || !has(self.password) || !has(self.password.generation) || self.password.generation <= 1",message="password generation changes require usernameSuffix"
 // +kubebuilder:validation:XValidation:rule="!has(self.usernameSuffix) || size(self.username) + (self.usernameSuffix.length > 0 ? self.usernameSuffix.length : 4) <= 64",message="username plus the random suffix must be at most 64 characters"
 // +kubebuilder:validation:XValidation:rule="(!has(self.usernameSuffix) && !has(oldSelf.usernameSuffix)) || (has(self.usernameSuffix) && has(oldSelf.usernameSuffix) && self.usernameSuffix.length == oldSelf.usernameSuffix.length)",message="usernameSuffix is immutable"
 type MongoUserSpec struct {

@@ -64,6 +64,13 @@ var _ = Describe("Admission", func() {
 		Expect(k8sClient.Create(ctx, user)).NotTo(Succeed())
 	})
 
+	It("admits a user that omits password without a username suffix", func() {
+		// CRD CEL must guard has(self.password.*) so omitting password is not "no such key".
+		Eventually(func() error {
+			return k8sClient.Create(ctx, admittedUser(fmt.Sprintf("no-password-%d", time.Now().UnixNano())))
+		}, 15*time.Second, time.Second).Should(Succeed())
+	})
+
 	It("admits a user that rotates through a username suffix", func() {
 		Eventually(func() error {
 			user := admittedUser(fmt.Sprintf("with-suffix-%d", time.Now().UnixNano()))

@@ -260,14 +260,14 @@ spec:
             type: object
             x-kubernetes-validations:
             - message: rotateEvery requires usernameSuffix
-              rule: has(self.usernameSuffix) || !has(self.password.rotateEvery) ||
-                size(self.password.rotateEvery) == 0
+              rule: has(self.usernameSuffix) || !has(self.password) || !has(self.password.rotateEvery)
+                || size(self.password.rotateEvery) == 0
             - message: retention requires usernameSuffix
-              rule: has(self.usernameSuffix) || !has(self.password.retention) || size(self.password.retention)
-                == 0
+              rule: has(self.usernameSuffix) || !has(self.password) || !has(self.password.retention)
+                || size(self.password.retention) == 0
             - message: password generation changes require usernameSuffix
-              rule: has(self.usernameSuffix) || !has(self.password.generation) ||
-                self.password.generation <= 1
+              rule: has(self.usernameSuffix) || !has(self.password) || !has(self.password.generation)
+                || self.password.generation <= 1
             - message: username plus the random suffix must be at most 64 characters
               rule: '!has(self.usernameSuffix) || size(self.username) + (self.usernameSuffix.length
                 > 0 ? self.usernameSuffix.length : 4) <= 64'
