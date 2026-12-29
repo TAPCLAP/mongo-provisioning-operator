@@ -38,6 +38,13 @@ resources:
     cpu: 10m
     memory: 64Mi
 
+# Extra DNS settings for the manager Pod, merged with the ones from dnsPolicy.
+# Example:
+#   dnsConfig:
+#     searches:
+#       - db.example.internal
+dnsConfig: {}
+
 nodeSelector: {}
 tolerations: []
 affinity: {}
