@@ -421,7 +421,7 @@ spec:
 
 ### Как работает
 
-Учётки MongoDB создаются в базе `admin`. В application Secret (имя из `spec.secret.name`) строки `URI` / `TLS_URI` всегда содержат query-параметр `authSource=admin` — это не имя Kubernetes Secret.
+Учётки MongoDB создаются в базе `admin`. В application Secret (имя из `spec.secret.name`) строки `URI` / `TLS_URI` всегда содержат query-параметр `authSource=admin`.
 
 Без `spec.usernameSuffix` имя учётки совпадает с `spec.username`, и пароль после первого `createUser` оператор больше не меняет. С `spec.usernameSuffix` к `spec.username` дописывается случайный суффикс; полное имя видно в `status.username`, а паттерны `MongoTenant` сверяются с префиксом `spec.username`. Поля `spec.username`, а также наличие и длина `spec.usernameSuffix`, immutable.
 

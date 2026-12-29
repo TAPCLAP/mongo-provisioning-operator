@@ -421,7 +421,7 @@ spec:
 
 ### How it works
 
-MongoDB accounts are created in the `admin` database. In the application Secret (name from `spec.secret.name`), the `URI` / `TLS_URI` values always include the query parameter `authSource=admin` — that is not a Kubernetes Secret name.
+MongoDB accounts are created in the `admin` database. In the application Secret (name from `spec.secret.name`), the `URI` / `TLS_URI` values always include the query parameter `authSource=admin`.
 
 Without `spec.usernameSuffix`, the account name is exactly `spec.username`, and the operator never changes the password after the first `createUser`. With `spec.usernameSuffix`, a random suffix is appended to `spec.username`; the full name is in `status.username`, and `MongoTenant` patterns match the `spec.username` prefix. `spec.username`, and whether `spec.usernameSuffix` is set and its length, are immutable.
 
