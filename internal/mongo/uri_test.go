@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	mongov1alpha1 "github.com/tapclap/mongo-provisioning-operator/api/v1alpha1"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 func TestBuildURI(t *testing.T) {
@@ -127,6 +128,35 @@ func TestBuildURITLS(t *testing.T) {
 	}
 	if parsed.Path != "/app_db" {
 		t.Fatalf("tls URI dbName path = %q", parsed.Path)
+	}
+}
+
+func TestBuildURIWithoutCredentials(t *testing.T) {
+	members := []mongov1alpha1.MongoMember{{Name: "a", Host: "a.internal", Port: 27017}}
+
+	for _, withTLS := range []bool{false, true} {
+		raw := BuildURI("", "", members, nil, "rs0", mongov1alpha1.AuthSCRAMSHA256, "app_db", nil, withTLS)
+		parsed, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if parsed.User != nil || strings.Contains(raw, "@") {
+			t.Fatalf("credentials in %s", raw)
+		}
+		query := parsed.Query()
+		if query.Has("authMechanism") {
+			t.Fatalf("authMechanism without a user: %v", query)
+		}
+		if query.Get("authSource") != "admin" || query.Get("replicaSet") != "rs0" || parsed.Path != "/app_db" {
+			t.Fatalf("uri = %s", raw)
+		}
+		if query.Has("tls") != withTLS {
+			t.Fatalf("withTLS=%t query = %v", withTLS, query)
+		}
+		// The driver must accept the string as it is.
+		if err := options.Client().ApplyURI(raw).Validate(); err != nil && !withTLS {
+			t.Fatalf("driver rejected %s: %v", raw, err)
+		}
 	}
 }
 

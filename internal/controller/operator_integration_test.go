@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -159,6 +161,7 @@ func TestOperatorMongoSecretsAndTenancy(t *testing.T) {
 					"PRIMARY_HOST": "{{ .Primary.Host }}",
 					"PUBLIC_HOST":  "{{ .Primary.Attributes.publicHost }}",
 					"CUSTOM_URI":   "{{ .URI }}",
+					"NO_CREDS_URI": "{{ .URINoCreds }}",
 				},
 			},
 		},
@@ -206,6 +209,8 @@ func TestOperatorMongoSecretsAndTenancy(t *testing.T) {
 	}
 	assertManagedSecret(t, ctx, k8s, "payments", "payments-app", "payments-app")
 	assertLogin(t, ctx, server, username, password)
+	noCredsURI := secretValue(t, ctx, k8s, "payments", "payments-app", "NO_CREDS_URI")
+	assertSeparateLogin(t, ctx, noCredsURI, username, password)
 
 	secondUser := &mongov1alpha1.MongoUser{
 		ObjectMeta: metav1.ObjectMeta{Name: "payments-extra", Namespace: "payments"},
@@ -440,6 +445,22 @@ func assertManagedSecret(t *testing.T, ctx context.Context, k8s client.Client, n
 	}
 	if !foundOwner {
 		t.Fatalf("secret owner reference missing: %#v", secret.OwnerReferences)
+	}
+}
+
+// assertSeparateLogin connects with a URI that has no credentials and passes them as driver options.
+func assertSeparateLogin(t *testing.T, ctx context.Context, uri, username, password string) {
+	t.Helper()
+	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri).SetAuth(options.Credential{
+		Username: username,
+		Password: password,
+	}))
+	if err != nil {
+		t.Fatalf("connect with %s: %v", uri, err)
+	}
+	defer func() { _ = client.Disconnect(ctx) }()
+	if err := client.Ping(ctx, nil); err != nil {
+		t.Fatalf("ping with %s: %v", uri, err)
 	}
 }
 

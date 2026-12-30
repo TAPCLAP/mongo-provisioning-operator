@@ -169,6 +169,31 @@ var _ = Describe("Mongo provisioning", func() {
 		Expect(secret.Data).NotTo(HaveKey(mongov1alpha1.SecretKeyUsernamePrevious))
 	})
 
+	It("exposes connection strings without credentials to templates", func() {
+		store := provisionCluster(newFakeMongo(), "no-creds")
+		user := newUser("payments-nocreds", "no-creds")
+		user.Spec.Secret.Name = "no-creds"
+		user.Spec.Secret.Data = map[string]string{
+			"PLAIN": "{{ .URINoCreds }}",
+			"TLS":   "{{ .TLS_URINoCreds }}",
+		}
+		Expect(k8sClient.Create(ctx, user)).To(Succeed())
+		reconciler := &MongoUserReconciler{Client: k8sClient, Scheme: scheme.Scheme, Opener: store, OperatorNamespace: operatorNamespace}
+		_, err := reconciler.Reconcile(ctx, request(appNamespace, "payments-nocreds"))
+		Expect(err).NotTo(HaveOccurred())
+
+		var secret corev1.Secret
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: appNamespace, Name: "no-creds"}, &secret)).To(Succeed())
+		for _, key := range []string{"PLAIN", "TLS"} {
+			parsed, err := url.Parse(string(secret.Data[key]))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(parsed.Scheme).To(Equal("mongodb"))
+			Expect(parsed.User).To(BeNil())
+			Expect(parsed.Query().Has("authMechanism")).To(BeFalse())
+			Expect(parsed.Query().Has("tls")).To(Equal(key == "TLS"))
+		}
+	})
+
 	It("writes secret.uri.dbName into URI and TLS_URI path", func() {
 		store := provisionCluster(newFakeMongo(), "db-uri-path")
 		user := newUser("payments-uri", "db-uri-path")

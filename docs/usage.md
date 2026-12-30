@@ -412,6 +412,8 @@ spec:
 | `.Cluster` | `MongoCluster` object name |
 | `.URI` | Operator-built connection string without TLS query flags |
 | `.TLS_URI` | `.URI` plus TLS query parameters from `spec.secret.tls` |
+| `.URINoCreds` | `.URI` without user, password, and `authMechanism` |
+| `.TLS_URINoCreds` | `.TLS_URI` without user, password, and `authMechanism` |
 | `.PreviousURI` | Connection string for the retained account |
 | `.PreviousTLS_URI` | TLS connection string for the retained account |
 | `.Primary` | Selected writable member (`Name`, `Host`, `Port`, `Index`, `Attributes`) |
