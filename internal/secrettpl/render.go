@@ -43,6 +43,8 @@ type Data struct {
 	TLS_URI          string
 	PreviousURI      string
 	PreviousTLS_URI  string
+	URINoCreds       string
+	TLS_URINoCreds   string
 	Item             Endpoint
 }
 

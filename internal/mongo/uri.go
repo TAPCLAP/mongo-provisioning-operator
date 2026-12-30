@@ -11,6 +11,8 @@ import (
 
 // BuildURI returns a mongodb:// URI for the application.
 // Arbiters are omitted. User and password are percent-encoded.
+// An empty user omits the credentials and authMechanism: drivers reject a SCRAM
+// mechanism without a username. authSource stays for credentials passed separately.
 // dbName is the URI path (default database); empty keeps an empty path.
 // withTLS adds tls=true and the parameters selected by tlsSpec.
 func BuildURI(user, password string, members []mongov1alpha1.MongoMember, arbiters map[string]bool, replicaSet string, mechanism mongov1alpha1.AuthMechanism, dbName string, tlsSpec *mongov1alpha1.SecretTLS, withTLS bool) string {
@@ -26,7 +28,9 @@ func BuildURI(user, password string, members []mongov1alpha1.MongoMember, arbite
 	}
 	query := url.Values{}
 	query.Set("authSource", mongov1alpha1.AuthDatabase)
-	query.Set("authMechanism", string(mechanism))
+	if user != "" {
+		query.Set("authMechanism", string(mechanism))
+	}
 	if replicaSet != "" {
 		query.Set("replicaSet", replicaSet)
 	}

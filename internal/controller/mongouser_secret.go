@@ -138,6 +138,8 @@ func renderSecret(user *mongov1alpha1.MongoUser, target resolved, plan password.
 	}
 	currentURI := db.BuildURI(username, plan.Password, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, false)
 	currentTLS := db.BuildURI(username, plan.Password, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, true)
+	uriNoCreds := db.BuildURI("", "", target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, false)
+	tlsNoCreds := db.BuildURI("", "", target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, true)
 	var previousURI, previousTLS string
 	if previousUsername != "" && plan.PreviousPassword != "" {
 		previousURI = db.BuildURI(previousUsername, plan.PreviousPassword, target.Cluster.Spec.Members, arbiters, target.Cluster.Spec.ReplicaSet, mechanism, dbName, user.Spec.Secret.TLS, false)
@@ -158,6 +160,8 @@ func renderSecret(user *mongov1alpha1.MongoUser, target resolved, plan password.
 		TLS_URI:          currentTLS,
 		PreviousURI:      previousURI,
 		PreviousTLS_URI:  previousTLS,
+		URINoCreds:       uriNoCreds,
+		TLS_URINoCreds:   tlsNoCreds,
 	}
 	entries := make([]secrettpl.Entry, 0, len(user.Spec.Secret.Entries))
 	for _, entry := range user.Spec.Secret.Entries {

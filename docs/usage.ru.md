@@ -412,6 +412,8 @@ spec:
 | `.Cluster` | Имя объекта `MongoCluster` |
 | `.URI` | Строка подключения без TLS-флагов |
 | `.TLS_URI` | `.URI` плюс TLS-параметры из `spec.secret.tls` |
+| `.URINoCreds` | `.URI` без логина, пароля и `authMechanism` |
+| `.TLS_URINoCreds` | `.TLS_URI` без логина, пароля и `authMechanism` |
 | `.PreviousURI` | URI предыдущей учётки |
 | `.PreviousTLS_URI` | TLS URI предыдущей учётки |
 | `.Primary` | Выбранный writable member (`Name`, `Host`, `Port`, `Index`, `Attributes`) |
